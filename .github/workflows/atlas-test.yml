@@ -1,0 +1,26 @@
+name: Atlas verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Python unit and content tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+      - name: Build single-file index.html
+        run: python3 scripts/build.py
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install playwright==1.51.0
+          python3 -m playwright install chromium
+      - name: Run Playwright E2E, history, accessibility, and responsive tests
+        run: python3 tests/test_atlas_e2e.py
