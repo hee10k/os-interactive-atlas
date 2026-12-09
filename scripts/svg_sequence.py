@@ -15,7 +15,8 @@ def render_sequence(view: dict, elements: dict[str, dict]) -> tuple[str, dict]:
     top_y = 24
     step_h = 56
 
-    width = pad_x * 2 + (n - 1) * col_w + actor_w
+    has_right_self = any(int(st["from"]) == int(st["to"]) == n - 1 for st in steps)
+    width = pad_x * 2 + (n - 1) * col_w + actor_w + (130 if has_right_self else 0)
     body_top = top_y + actor_h + 26
     body_bottom = body_top + max(1, len(steps)) * step_h + 24
     height = body_bottom + 24

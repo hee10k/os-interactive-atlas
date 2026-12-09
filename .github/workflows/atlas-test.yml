@@ -21,6 +21,6 @@ jobs:
         run: |
           python3 -m pip install --upgrade pip
           pip install playwright==1.51.0
-          python3 -m playwright install chromium
+          python3 -m playwright install --with-deps chromium
       - name: Run Playwright E2E, history, accessibility, and responsive tests
         run: python3 tests/test_atlas_e2e.py

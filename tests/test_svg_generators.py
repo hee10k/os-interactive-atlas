@@ -70,6 +70,29 @@ class TestSvgGenerators(unittest.TestCase):
         self.assertIn('data-step="1"', svg)
         self.assertEqual(len(geom["boxes"]), 2)
 
+    def test_render_sequence_rightmost_self_message_expands_viewbox_width(self):
+        participants = [
+            {"id": "app", "label": "사용자 앱", "element": "app"},
+            {"id": "kernel", "label": "OS 커널", "element": "kernel"},
+        ]
+        left_view = {
+            "id": "DYN-LEFT",
+            "typ": "sequence",
+            "participants": participants,
+            "steps": [{"from": 0, "to": 0, "labelKo": "내부 검사", "kindCode": "O"}],
+        }
+        right_view = {
+            "id": "DYN-RIGHT",
+            "typ": "sequence",
+            "participants": participants,
+            "steps": [{"from": 1, "to": 1, "labelKo": "커널 내부 분배 및 검증", "kindCode": "O"}],
+        }
+        _, left_geom = svg_sequence.render_sequence(left_view, self.elements)
+        right_svg, right_geom = svg_sequence.render_sequence(right_view, self.elements)
+        ET.fromstring(right_svg)
+        self.assertEqual(right_geom["width"], left_geom["width"] + 130)
+        self.assertIn(f'viewBox="0 0 {right_geom["width"]} {right_geom["height"]}"', right_svg)
+
     def test_render_layout_all_templates(self):
         for tpl in ("memory-map", "layered-stack", "disk-blocks", "comparison-columns"):
             view = {

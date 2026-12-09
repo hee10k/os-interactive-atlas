@@ -397,7 +397,7 @@ main {
   border: none;
   padding: 3px 6px;
   color: var(--accent);
-  min-inline-size: auto;
+  min-inline-size: 24px;
 }
 
 .view-head {

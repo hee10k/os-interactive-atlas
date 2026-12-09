@@ -84,11 +84,11 @@ def measure_layout(page):
                 }
             }
             const smallButtons = [];
-            for (const b of document.querySelectorAll('header button, .detail-head button, #zoom-controls button, #player button')) {
+            for (const b of document.querySelectorAll('button')) {
                 if (!isVisible(b)) continue;
                 const r = b.getBoundingClientRect();
                 if (r.width < 23.5 || r.height < 23.5) {
-                    smallButtons.push({ id: b.id || b.textContent.trim(), w: r.width, h: r.height });
+                    smallButtons.push({ id: b.id || b.className || b.textContent.trim(), w: r.width, h: r.height });
                 }
             }
             return {
@@ -148,8 +148,9 @@ def suite_1_full_traversal(browser, url):
                 tab_btn.first.click()
                 assert tab_btn.first.get_attribute("aria-selected") == "true"
 
-        check_btn = page.locator("#detail-content button[data-concept-check]").first
-        if check_btn.count() > 0:
+        check_ans = page.evaluate("() => window.OSAtlas.view?.check?.a ?? window.OSAtlas.view?.check?.answer")
+        if check_ans is not None:
+            check_btn = page.locator(f"#detail-content button[data-concept-check='{vid}:{check_ans}']")
             check_btn.click()
             assert "ok" in (check_btn.get_attribute("class") or "")
             assert page.locator("#detail-content .os-check .os-quiz-why").is_visible()
@@ -217,6 +218,18 @@ def suite_1_full_traversal(browser, url):
 
 def suite_2_drilldown_labs_sim_search_modals(browser, url):
     """Suite 2: Drilldown, sequential pager, labs + reload persistence, evaluateSim, search, modals, and filters."""
+    root = Path(__file__).resolve().parents[1]
+    curriculum = json.loads((root / "content" / "curriculum.json").read_text(encoding="utf-8"))
+    labs = json.loads((root / "content" / "labs.json").read_text(encoding="utf-8"))
+    reference = json.loads((root / "content" / "reference.json").read_text(encoding="utf-8"))
+    lab_by_view = {l["view"]: l for l in labs}
+    lay01_quiz = lab_by_view["LAY-01"]["quiz"]
+    lay01_ans = lay01_quiz.get("answer", lay01_quiz.get("a", 0))
+    mixed_drills = reference.get("mixedDrills", [])
+    mixed_total = len(mixed_drills)
+    mixed0_ans = mixed_drills[0].get("a", mixed_drills[0].get("answer", 0))
+    order_ids = curriculum.get("order", [])
+
     context = browser.new_context(viewport={"width": 1440, "height": 960})
     page = context.new_page()
     errors = attach_error_tracker(page)
@@ -266,8 +279,8 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
     copy_btn.click()
     assert copy_btn.inner_text().strip() == "복사됨", "Copy button must display '복사됨'"
 
-    lab_panel.locator("button[data-lab-quiz='LAY-01:0']").click()
-    assert "ok" in (lab_panel.locator("button[data-lab-quiz='LAY-01:0']").get_attribute("class") or "")
+    lab_panel.locator(f"button[data-lab-quiz='LAY-01:{lay01_ans}']").click()
+    assert "ok" in (lab_panel.locator(f"button[data-lab-quiz='LAY-01:{lay01_ans}']").get_attribute("class") or "")
     assert lab_panel.locator(".os-quiz-why").is_visible()
 
     lab_checkbox = page.locator("input[data-lab-complete='LAY-01']")
@@ -341,10 +354,10 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
     page.locator("#diag-open").click()
     assert page.locator("#modal").get_attribute("open") is not None
     assert page.locator("#modal table.diag-table").count() >= 5
-    assert "0 / 5" in page.locator("#mixed-score").inner_text()
-    page.locator("#modal button[data-mixed-quiz='0:0']").click()
-    assert "ok" in (page.locator("#modal button[data-mixed-quiz='0:0']").get_attribute("class") or "")
-    assert "1 / 5" in page.locator("#mixed-score").inner_text()
+    assert f"0 / {mixed_total}" in page.locator("#mixed-score").inner_text()
+    page.locator(f"#modal button[data-mixed-quiz='0:{mixed0_ans}']").click()
+    assert "ok" in (page.locator(f"#modal button[data-mixed-quiz='0:{mixed0_ans}']").get_attribute("class") or "")
+    assert f"1 / {mixed_total}" in page.locator("#mixed-score").inner_text()
     assert "정답 1개" in page.locator("#mixed-score").inner_text()
     page.locator("#modal-close").click()
 
@@ -366,7 +379,15 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
     page.locator("#modal-close").click()
 
     # 9. Sidebar 4-filter buttons (all, lab, portable, sim) + aria-pressed sync
-    expected_counts = {"all": 7, "lab": 3, "portable": 2, "sim": 0}
+    expected_counts = {
+        "all": len(order_ids),
+        "lab": sum(1 for vid in order_ids if vid in lab_by_view),
+        "portable": sum(
+            1 for vid in order_ids
+            if vid in lab_by_view and lab_by_view[vid].get("env") in ("로컬 셸", "Linux·Docker")
+        ),
+        "sim": sum(1 for vid in order_ids if vid in lab_by_view and lab_by_view[vid].get("sim")),
+    }
     for fkey, expected_n in expected_counts.items():
         page.locator(f"#nav-filters button[data-nav-filter='{fkey}']").click()
         states = page.evaluate(
@@ -387,7 +408,7 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
             assert "조건에 맞는 도식이 없습니다." in page.locator("#nav").inner_text()
 
     page.locator("#nav-filters button[data-nav-filter='all']").click()
-    assert page.locator("#nav .navitem").count() == 7
+    assert page.locator("#nav .navitem").count() == expected_counts["all"]
 
     # Also test #by-type / #by-part toggle and #theme toggle
     page.locator("#by-type").click()

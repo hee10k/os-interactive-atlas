@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from svg_graph import render_graph
@@ -52,10 +53,11 @@ def build_site(root: Path) -> Path:
     js = "(function(){\n'use strict';\n" + js_body + "\n})();"
 
     html = (root / "src" / "template.html").read_text(encoding="utf-8")
-    for marker, value in [("/*STYLE*/", css), ("/*PAYLOAD*/", safe_json), ("/*APP*/", js)]:
+    replacements = {"/*STYLE*/": css, "/*PAYLOAD*/": safe_json, "/*APP*/": js}
+    for marker in replacements:
         if html.count(marker) != 1:
             raise ValueError(f"Template marker invalid: {marker}")
-        html = html.replace(marker, value, 1)
+    html = re.sub(r"/\*(?:STYLE|PAYLOAD|APP)\*/", lambda m: replacements[m.group(0)], html)
 
     out_path = root / "index.html"
     out_path.write_text(html, encoding="utf-8")

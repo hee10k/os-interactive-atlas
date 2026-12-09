@@ -65,11 +65,23 @@ Atlas.inline = (s) =>
 
 Atlas.md = (s) => {
   if (!s) return '';
-  return String(s)
+  const raw = String(s);
+  let prefix = '__OSATLAS_CODE_';
+  while (raw.includes(prefix)) prefix += '_';
+  const codeBlocks = [];
+  const text = raw.replace(/```[^\n]*\n?([\s\S]*?)```/g, (_, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(Atlas.codeBlock(code.replace(/\n$/, '')));
+    return `\n\n${prefix}${idx}__\n\n`;
+  });
+  const tokRe = new RegExp('^' + prefix + '(\\d+)__$');
+  return text
     .split(/\n\s*\n/)
     .map((block) => {
       const p = block.trim();
       if (!p) return '';
+      const tokMatch = tokRe.exec(p);
+      if (tokMatch) return codeBlocks[+tokMatch[1]] || '';
       if (p.startsWith('#### ')) {
         const lines = p.split('\n');
         const heading = lines[0].slice(5).trim();
@@ -80,9 +92,6 @@ Atlas.md = (s) => {
           '</h3>' +
           (rest ? '<p>' + Atlas.inline(rest).replace(/\n/g, '<br>') + '</p>' : '')
         );
-      }
-      if (p.startsWith('```')) {
-        return Atlas.codeBlock(p.replace(/^```[^\n]*\n?|\n?```$/g, ''));
       }
       const lines = p.split('\n');
       if (lines.length > 0 && lines.every((l) => /^[-*]\s+/.test(l.trim()))) {
