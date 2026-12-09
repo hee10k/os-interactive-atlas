@@ -54,6 +54,13 @@ def render_graph(view: dict, elements: dict[str, dict], nav: dict[str, str]) -> 
 
     # Edges rendered beneath nodes for crisp arrowheads
     edges = view.get("edges", [])
+    pair_totals: dict[tuple[str, str], int] = {}
+    for edge in edges:
+        src, dst = edge["source"], edge["target"]
+        if src in coords and dst in coords:
+            pair_key = tuple(sorted((src, dst)))
+            pair_totals[pair_key] = pair_totals.get(pair_key, 0) + 1
+
     pair_counts: dict[tuple[str, str], int] = {}
     for idx, edge in enumerate(edges):
         src, dst = edge["source"], edge["target"]
@@ -62,7 +69,8 @@ def render_graph(view: dict, elements: dict[str, dict], nav: dict[str, str]) -> 
         pair_key = tuple(sorted((src, dst)))
         occ = pair_counts.get(pair_key, 0)
         pair_counts[pair_key] = occ + 1
-        offset = (occ - 0.5) * 22 if occ > 0 else 0.0
+        total = pair_totals[pair_key]
+        offset = (occ - (total - 1) / 2.0) * 32.0 if total > 1 else 0.0
 
         sx, sy, sw, sh = coords[src]
         dx, dy, dw, dh = coords[dst]
@@ -72,19 +80,23 @@ def render_graph(view: dict, elements: dict[str, dict], nav: dict[str, str]) -> 
         if abs(dcx - scx) >= abs(dcy - scy):
             x1 = sx + sw if dcx > scx else sx
             x2 = dx if dcx > scx else dx + dw
-            y1 = scy + offset * 0.4
-            y2 = dcy + offset * 0.4
+            y1 = scy + offset * 0.5
+            y2 = dcy + offset * 0.5
             mx = (x1 + x2) / 2
-            d_path = f"M{x1:.1f} {y1:.1f} C{mx:.1f} {y1:.1f} {mx:.1f} {y2:.1f} {x2:.1f} {y2:.1f}"
-            lx, ly = mx, (y1 + y2) / 2 - 8 + offset * 0.6
+            cy1 = y1 + offset * 0.35
+            cy2 = y2 + offset * 0.35
+            d_path = f"M{x1:.1f} {y1:.1f} C{mx:.1f} {cy1:.1f} {mx:.1f} {cy2:.1f} {x2:.1f} {y2:.1f}"
+            lx, ly = mx, (y1 + y2) / 2 - 6 + offset * 0.5
         else:
-            x1 = scx + offset * 0.5
-            x2 = dcx + offset * 0.5
+            x1 = scx + offset * 0.75
+            x2 = dcx + offset * 0.75
             y1 = sy + sh if dcy > scy else sy
             y2 = dy if dcy > scy else dy + dh
             my = (y1 + y2) / 2
-            d_path = f"M{x1:.1f} {y1:.1f} C{x1:.1f} {my:.1f} {x2:.1f} {my:.1f} {x2:.1f} {y2:.1f}"
-            lx, ly = (x1 + x2) / 2 + offset * 0.8, my - 6
+            cx1 = x1 + offset * 0.45
+            cx2 = x2 + offset * 0.45
+            d_path = f"M{x1:.1f} {y1:.1f} C{cx1:.1f} {my:.1f} {cx2:.1f} {my:.1f} {x2:.1f} {y2:.1f}"
+            lx, ly = (x1 + x2) / 2 + offset * 1.25, my + 3 + offset * 0.65
 
         color, dashed = PALETTE.get(edge.get("kindCode", "A"), PALETTE["A"])
         dash_attr = ' stroke-dasharray="5 3"' if dashed else ""
@@ -119,8 +131,9 @@ def render_graph(view: dict, elements: dict[str, dict], nav: dict[str, str]) -> 
             f'<g data-node="{esc(nid)}" tabindex="0" role="button" aria-label="{esc(aria)}">',
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8" fill="{fill}" stroke="{stroke}" stroke-width="1.6"/>',
         ]
-        if len(name_lines) == 1:
-            parts.append(text_element(x + w / 2, y + 25, name_lines[0], 13.5, "700", "#14283c", "middle", w - 18))
+        if len(name_lines) <= 1:
+            title_line = name_lines[0] if name_lines else el.get("name", nid)
+            parts.append(text_element(x + w / 2, y + 25, title_line, 13.5, "700", "#14283c", "middle", w - 18))
             parts.append(text_element(x + w / 2, y + 44, kind_ko, 10.5, "600", stroke, "middle", w - 18))
             parts.append(text_element(x + w / 2, y + 64, short, 11.0, "normal", "#334155", "middle", w - 16))
         else:

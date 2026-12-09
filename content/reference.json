@@ -38,57 +38,208 @@
     "부트로더": "UEFI 펌웨어로부터 제어를 넘겨받아 커널 이미지(vmlinuz)와 초기 램디스크(initramfs)를 RAM에 적재하고 부팅 매개변수를 전달하는 프로그램(GRUB 등)입니다.",
     "initramfs": "실제 루트 디스크 마운트에 필요한 스토리지·RAID·LVM·암호화 드라이버를 먼저 적재하기 위해 부팅 초기에 RAM에 올라가는 임시 루트 파일시스템입니다.",
     "systemd": "Linux 부팅 마지막 단계에서 커널이 최초 사용자 프로세스(PID 1)로 실행하여 시스템 서비스와 타깃 의존성을 병렬 기동하는 초기화 시스템입니다.",
-    "지역성": "최근 접근한 데이터를 다시 쓰는 시간 지역성과 인접 주소를 함께 읽는 공간 지역성으로, 소용량 CPU 캐시가 높은 적중률을 내는 근거 원리입니다."
+    "지역성": "최근 접근한 데이터를 다시 쓰는 시간 지역성과 인접 주소를 함께 읽는 공간 지역성으로, 소용량 CPU 캐시가 높은 적중률을 내는 근거 원리입니다.",
+    "fork": "부모 프로세스의 주소 공간(Copy-on-Write), 열린 파일, 시그널 설정을 복제해 새로운 자식 프로세스를 생성하는 POSIX 시스템 콜입니다.",
+    "exec": "현재 프로세스의 PID와 열린 파일은 유지한 채, 가상 주소 공간의 코드·데이터·스택을 새 실행 파일(ELF) 이미지로 통째로 교체하는 시스템 콜(execve)입니다.",
+    "Copy-on-Write": "fork() 직후 부모와 자식이 물리 메모리 페이지를 읽기 전용으로 공유하다가, 어느 한쪽이 쓰기를 시도하는 순간 페이지 폴트를 통해 해당 페이지만 복제하는 지연 복사 기법입니다.",
+    "좀비 프로세스": "실행이 종료되어 메모리와 파일 자원은 모두 해제되었지만, 부모 프로세스가 wait()로 종료 코드를 수거하기 전까지 task_struct와 PID만 커널에 남아 있는 상태(STAT Z)입니다.",
+    "고아 프로세스": "부모 프로세스가 자식보다 먼저 종료되어 홀로 남은 자식 프로세스로, Linux 커널이 자동으로 PID 1(systemd)이나 지정된 subreaper에게 입양시켜 나중에 정상 회수되도록 합니다.",
+    "코루틴": "OS 커널 개입이나 시스템 콜 없이 사용자 공간 런타임이 실행 흐름과 상태 프레임을 전환하는 협력적 경량 실행 단위(유저 스레드)입니다.",
+    "문맥 전환": "커널 스케줄러가 CPU에서 실행 중인 태스크의 레지스터, 스택 포인터, 필요 시 페이지 테이블(CR3)을 저장하고 다음 태스크의 문맥으로 교체하는 동작(Context Switch)입니다.",
+    "MLFQ": "Multi-Level Feedback Queue의 약자로 여러 우선순위 큐를 두고 과거 CPU·I/O 실행 패턴에 따라 동적으로 우선순위를 조정하며 주기적 상향으로 기아를 막는 스케줄링 알고리즘입니다.",
+    "vruntime": "Linux CFS·EEVDF 스케줄러가 태스크의 누적 CPU 사용 시간에 nice 가중치를 보정해 기록하는 가상 실행 시간으로, 공정한 CPU 배분의 기준이 됩니다.",
+    "nice": "-20(최고 우선순위)부터 +19(최저 우선순위)까지의 값으로 일반 스케줄링 태스크의 가중치를 조정해 CPU 할당 비율을 바꾸는 Unix·Linux 우선순위 지표입니다.",
+    "CPU 친화도": "특정 프로세스나 스레드가 실행될 수 있는 물리·논리 CPU 코어 집합을 제한(sched_setaffinity · taskset)해 L1/L2 캐시 지역성과 NUMA 지역성을 높이는 설정입니다.",
+    "시그널": "SIGTERM, SIGKILL, SIGSEGV처럼 커널이나 다른 프로세스가 비동기 이벤트나 예외 발생을 대상 프로세스에 알리기 위해 보내는 번호 기반 소프트웨어 인터럽트입니다.",
+    "파이프": "커널 메모리 버퍼를 통해 프로세스 간에 단방향 바이트 스트림을 전달하는 IPC 수단으로, 혈연 간 익명 파이프와 파일 경로를 쓰는 이름 있는 파이프(FIFO)로 나뉩니다.",
+    "유닉스 도메인 소켓": "같은 호스트 내에서 네트워크 카드나 TCP/IP 헤더를 거치지 않고 파일 경로 또는 추상 이름으로 커널 버퍼를 직접 주고받는 고성능 로컬 양방향 IPC(AF_UNIX)입니다.",
+    "공유 메모리": "여러 프로세스의 가상 주소 공간에 동일한 물리 RAM 프레임을 매핑해 커널 복사 없이 초고속으로 데이터를 공유하는 IPC 방식으로, 별도 동기화가 필수입니다.",
+    "경쟁 상태": "둘 이상의 실행 흐름이 공유 데이터를 비원자적으로 읽고 수정할 때 실행 순서(Interleaving)에 따라 연산 결과가 달라지거나 손상되는 병행성 결함(Race Condition)입니다.",
+    "임계 구역": "공유 자원이나 공유 변수를 읽고 변경하기 때문에 한 번에 단 하나의 스레드만 배타적으로 진입해 실행해야 하는 코드 구간(Critical Section)입니다.",
+    "CAS": "Compare-And-Swap의 약자로 메모리 주소의 현재 값이 기대값과 일치할 때만 새 값으로 원자적으로 교체하는 CPU 하드웨어 명령어(x86 LOCK CMPXCHG)입니다.",
+    "스핀락": "락을 획득할 때까지 스레드를 수면 상태로 보내지 않고 CPU 코어 위에서 원자적 확인 루프를 계속 돌며 대기하는 비수면 락입니다.",
+    "세마포어": "정수 카운터를 기반으로 P(wait)·V(post) 연산을 통해 최대 N개 스레드의 동시 접근을 제한하거나 스레드 간 실행 순서를 조율하는 동기화 프리미티브입니다.",
+    "조건 변수": "뮤텍스 락 안에서 특정 공유 조건이 충족될 때까지 스레드를 원자적으로 재웠다가 상태가 바뀔 때 signal/broadcast로 깨워 주는 대기 기법입니다.",
+    "MESI": "멀티코어 CPU 각 코어의 캐시 라인 상태를 Modified, Exclusive, Shared, Invalid 4가지로 유지하여 코어 간 캐시 데이터 일관성을 맞추는 하드웨어 프로토콜입니다.",
+    "False Sharing": "서로 다른 스레드가 독립된 변수를 각자 수정하지만 두 변수가 우연히 같은 64바이트 캐시 라인에 인접 배치되어 코어 간 캐시 무효화가 반복되는 성능 저하 현상입니다.",
+    "Memory Barrier": "컴파일러 최적화와 CPU 스토어 버퍼·무효화 큐로 인한 메모리 읽기·쓰기 순서 재배치를 차단해 멀티코어 간 가시성 순서를 강제하는 하드웨어·언어 경계입니다.",
+    "EEVDF": "Earliest Eligible Virtual Deadline First의 약자로 Linux 6.6부터 도입되어 적격성(lag)과 가상 마감 시각(slice)을 함께 고려해 지연 민감 작업의 응답성을 높인 스케줄러입니다.",
+    "RWLock": "Reader-Writer Lock의 약자로 여러 읽기 스레드의 동시 접근은 허용하되 쓰기 스레드만 단독 배타 잠금을 거는 읽기 위주 워크로드용 동기화 락입니다."
   },
   "diagTables": [
     {
       "title": "1. Linux 핵심 관측 명령 비교 (대상 계층별 역할)",
-      "cols": ["명령어", "관측 계층", "핵심 확인 지표", "대표 실전 질문"],
+      "cols": [
+        "명령어",
+        "관측 계층",
+        "핵심 확인 지표",
+        "대표 실전 질문"
+      ],
       "rows": [
-        ["ps / top", "프로세스 · 스케줄러", "PID, PPID, STAT(R/S/D/Z), %CPU, RSS", "어떤 프로세스가 CPU·RAM을 점유하고 D·Z 상태에 놓여 있는가?"],
-        ["strace", "시스템 콜 경계 (Ring 3↔0)", "호출 syscall 이름, 인자, 반환값(-errno), 소요 시간", "응답 없는 프로세스가 지금 어떤 I/O·futex·소켓에서 막혀 있는가?"],
-        ["vmstat", "CPU · 메모리 · 컨텍스트 스위치", "r(실행 대기), b(I/O 대기), si/so(스왑), cs(문맥 전환), us/sy/wa", "시스템 전체가 CPU 병목인가, 스왑 스래싱인가, I/O 대기인가?"],
-        ["iostat -xz", "블록 스토리지 · 디스크 큐", "%util, await(ms), r/s, w/s, aqu-sz(대기 큐 깊이)", "디스크가 실제 포화 상태인지, 응답 지연(await)이 치솟았는가?"],
-        ["lsof / ss", "VFS FD · 네트워크 소켓", "열린 파일·파이프·소켓, (deleted) 파일, Recv-Q/Send-Q, FD 수", "삭제했는데 용량이 안 도는 파일이나 고갈 직전의 FD·소켓이 있는가?"]
+        [
+          "ps / top",
+          "프로세스 · 스케줄러",
+          "PID, PPID, STAT(R/S/D/Z), %CPU, RSS",
+          "어떤 프로세스가 CPU·RAM을 점유하고 D·Z 상태에 놓여 있는가?"
+        ],
+        [
+          "strace",
+          "시스템 콜 경계 (Ring 3↔0)",
+          "호출 syscall 이름, 인자, 반환값(-errno), 소요 시간",
+          "응답 없는 프로세스가 지금 어떤 I/O·futex·소켓에서 막혀 있는가?"
+        ],
+        [
+          "vmstat",
+          "CPU · 메모리 · 컨텍스트 스위치",
+          "r(실행 대기), b(I/O 대기), si/so(스왑), cs(문맥 전환), us/sy/wa",
+          "시스템 전체가 CPU 병목인가, 스왑 스래싱인가, I/O 대기인가?"
+        ],
+        [
+          "iostat -xz",
+          "블록 스토리지 · 디스크 큐",
+          "%util, await(ms), r/s, w/s, aqu-sz(대기 큐 깊이)",
+          "디스크가 실제 포화 상태인지, 응답 지연(await)이 치솟았는가?"
+        ],
+        [
+          "lsof / ss",
+          "VFS FD · 네트워크 소켓",
+          "열린 파일·파이프·소켓, (deleted) 파일, Recv-Q/Send-Q, FD 수",
+          "삭제했는데 용량이 안 도는 파일이나 고갈 직전의 FD·소켓이 있는가?"
+        ]
       ]
     },
     {
       "title": "2. CPU 100% · Load Average 급증 원인 구분",
-      "cols": ["증상 패턴", "핵심 단서 (top / vmstat / pidstat)", "커널 내부 원인", "1차 조치 방향"],
+      "cols": [
+        "증상 패턴",
+        "핵심 단서 (top / vmstat / pidstat)",
+        "커널 내부 원인",
+        "1차 조치 방향"
+      ],
       "rows": [
-        ["User CPU(%us) 90%+", "top에서 %us 높음, r > 코어 수, wa 낮음", "사용자 공간 연산 루프·비효율 알고리즘·GC 폭주", "perf/프로파일러로 핫 함수 확인 및 로직 최적화"],
-        ["System CPU(%sy) 급증", "vmstat에서 cs(문맥전환)·in(인터럽트) 폭증, %sy 높음", "과도한 짧은 시스템 콜, 스레드 컨텍스트 스위치, 락 경합", "strace -c로 빈번한 syscall 확인 및 버퍼링·스레드 수 조정"],
-        ["Load 높으나 CPU 여유", "Load Average 급증, top에서 %wa 높음, ps STAT에 D 다수", "디스크·NFS 응답 대기로 Uninterruptible Sleep(D) 누적", "iostat -xz로 스토리지 지연 확인 및 마운트·디스크 병목 해소"],
-        ["CPU 스로틀링 (컨테이너)", "호스트 CPU는 남는데 컨테이너 앱만 느림", "cgroup cpu.max(quota) 한도 초과로 스케줄러 강제 대기", "/sys/fs/cgroup/cpu.stat의 nr_throttled 확인 후 CPU quota 상향"]
+        [
+          "User CPU(%us) 90%+",
+          "top에서 %us 높음, r > 코어 수, wa 낮음",
+          "사용자 공간 연산 루프·비효율 알고리즘·GC 폭주",
+          "perf/프로파일러로 핫 함수 확인 및 로직 최적화"
+        ],
+        [
+          "System CPU(%sy) 급증",
+          "vmstat에서 cs(문맥전환)·in(인터럽트) 폭증, %sy 높음",
+          "과도한 짧은 시스템 콜, 스레드 컨텍스트 스위치, 락 경합",
+          "strace -c로 빈번한 syscall 확인 및 버퍼링·스레드 수 조정"
+        ],
+        [
+          "Load 높으나 CPU 여유",
+          "Load Average 급증, top에서 %wa 높음, ps STAT에 D 다수",
+          "디스크·NFS 응답 대기로 Uninterruptible Sleep(D) 누적",
+          "iostat -xz로 스토리지 지연 확인 및 마운트·디스크 병목 해소"
+        ],
+        [
+          "CPU 스로틀링 (컨테이너)",
+          "호스트 CPU는 남는데 컨테이너 앱만 느림",
+          "cgroup cpu.max(quota) 한도 초과로 스케줄러 강제 대기",
+          "/sys/fs/cgroup/cpu.stat의 nr_throttled 확인 후 CPU quota 상향"
+        ]
       ]
     },
     {
       "title": "3. 메모리 부족 · 페이지 캐시 · OOM 원인 구분",
-      "cols": ["관측 상황", "free -h / /proc/meminfo 단서", "실제 원인", "올바른 해석과 대응"],
+      "cols": [
+        "관측 상황",
+        "free -h / /proc/meminfo 단서",
+        "실제 원인",
+        "올바른 해석과 대응"
+      ],
       "rows": [
-        ["free 열이 100MB 미만", "free는 작지만 buff/cache가 크고 available이 충분함", "커널이 여유 RAM을 파일 페이지 캐시로 정상 활용 중", "장애가 아님. 앱 메모리 판단 기준은 항상 available 열 사용"],
-        ["지속적 RSS 증가 + OOM", "dmesg에 'Out of memory: Killed process', anon-rss 상승", "프로세스 힙 메모리 누수 또는 과도한 동시 작업 적재", "dmesg oom_score 확인, 힙 프로파일링 및 cgroup 메모리 제한 점검"],
-        ["성능 급락 + si/so 폭증", "vmstat si/so > 0 지속, major fault 급증", "메모리 부족으로 스왑 I/O가 반복되는 스래싱(Thrashing)", "동시 프로세스·캐시 크기 축소 또는 물리 RAM 증설"],
-        ["slab/kernel 메모리 증가", "slabtop에서 dentry/inode_cache 급증, 앱 RSS는 작음", "수백만 개 소형 파일 생성·탐색으로 커널 슬랩 캐시 증가", "파일 수 정리 및 커널 슬랩 회수 압력(vm.vfs_cache_pressure) 검토"]
+        [
+          "free 열이 100MB 미만",
+          "free는 작지만 buff/cache가 크고 available이 충분함",
+          "커널이 여유 RAM을 파일 페이지 캐시로 정상 활용 중",
+          "장애가 아님. 앱 메모리 판단 기준은 항상 available 열 사용"
+        ],
+        [
+          "지속적 RSS 증가 + OOM",
+          "dmesg에 'Out of memory: Killed process', anon-rss 상승",
+          "프로세스 힙 메모리 누수 또는 과도한 동시 작업 적재",
+          "dmesg oom_score 확인, 힙 프로파일링 및 cgroup 메모리 제한 점검"
+        ],
+        [
+          "성능 급락 + si/so 폭증",
+          "vmstat si/so > 0 지속, major fault 급증",
+          "메모리 부족으로 스왑 I/O가 반복되는 스래싱(Thrashing)",
+          "동시 프로세스·캐시 크기 축소 또는 물리 RAM 증설"
+        ],
+        [
+          "slab/kernel 메모리 증가",
+          "slabtop에서 dentry/inode_cache 급증, 앱 RSS는 작음",
+          "수백만 개 소형 파일 생성·탐색으로 커널 슬랩 캐시 증가",
+          "파일 수 정리 및 커널 슬랩 회수 압력(vm.vfs_cache_pressure) 검토"
+        ]
       ]
     },
     {
       "title": "4. 디스크 공간 부족 · inode · 삭제된 열린 파일 구분",
-      "cols": ["증상 패턴", "df / du / lsof 비교 결과", "숨은 원인", "확인 및 해결 명령"],
+      "cols": [
+        "증상 패턴",
+        "df / du / lsof 비교 결과",
+        "숨은 원인",
+        "확인 및 해결 명령"
+      ],
       "rows": [
-        ["파일은 지웠는데 df 100%", "df -h는 가득 찼으나 du -sh 합계가 훨씬 작음", "프로세스가 파일을 연 채로 rm되어 inode·블록이 미해제 상태", "lsof +L1로 (deleted) 열린 파일 확인 후 해당 프로세스 재시작/로그 로테이션"],
-        ["용량 남는데 파일 생성 실패", "df -h는 50% 여유, df -i는 IUse% 100% (No space left)", "수백만 개의 빈 파일·세션·큐 파일이 inode 테이블을 모두 소진", "find로 소형 파일 밀집 디렉터리 탐색 후 불필요한 파일 일괄 정리"],
-        ["특정 디렉터리 실제 점유", "df -h와 du -sh 합계가 일치하게 높음", "로그 폭증, 코어 덤프, 대용량 임시 파일 누적", "du -xh --max-depth=1 /var 로 상위 점유 경로 좁혀 정리"]
+        [
+          "파일은 지웠는데 df 100%",
+          "df -h는 가득 찼으나 du -sh 합계가 훨씬 작음",
+          "프로세스가 파일을 연 채로 rm되어 inode·블록이 미해제 상태",
+          "lsof +L1로 (deleted) 열린 파일 확인 후 해당 프로세스 재시작/로그 로테이션"
+        ],
+        [
+          "용량 남는데 파일 생성 실패",
+          "df -h는 50% 여유, df -i는 IUse% 100% (No space left)",
+          "수백만 개의 빈 파일·세션·큐 파일이 inode 테이블을 모두 소진",
+          "find로 소형 파일 밀집 디렉터리 탐색 후 불필요한 파일 일괄 정리"
+        ],
+        [
+          "특정 디렉터리 실제 점유",
+          "df -h와 du -sh 합계가 일치하게 높음",
+          "로그 폭증, 코어 덤프, 대용량 임시 파일 누적",
+          "du -xh --max-depth=1 /var 로 상위 점유 경로 좁혀 정리"
+        ]
       ]
     },
     {
       "title": "5. 프로세스 응답 없음(Hang) · 소켓 · FD 고갈 확인 순서",
-      "cols": ["점검 단계", "사용 명령", "확인할 단서", "원인 분기"],
+      "cols": [
+        "점검 단계",
+        "사용 명령",
+        "확인할 단서",
+        "원인 분기"
+      ],
       "rows": [
-        ["1단계: 프로세스 상태 확인", "ps -eo pid,stat,wchan:24,comm", "STAT이 R(실행), S(대기), D(I/O 대기), Z(좀비) 중 무엇인가", "D 상태면 스토리지/커널 I/O, Z면 부모 wait() 누락"],
-        ["2단계: 현재 시스템 콜 확인", "strace -f -p <PID>", "futex(), epoll_wait(), read(), connect() 어디서 멈춰 있는가", "futex 멈춤이면 스레드 락/데드락, read면 상대 응답 대기"],
-        ["3단계: FD 한도 점검", "ls /proc/<PID>/fd | wc -l; ulimit -n", "열린 FD 수가 soft/hard limit에 도달해 EMFILE 발생", "누수된 파일/소켓 닫기 또는 LimitNOFILE 상향"],
-        ["4단계: 소켓 큐 점검", "ss -lntp / ss -antp", "LISTEN 소켓 Recv-Q 포화(백로그 초과) 또는 CLOSE-WAIT 누적", "Recv-Q 포화면 accept 병목, CLOSE-WAIT 누적이면 앱 close() 누락"]
+        [
+          "1단계: 프로세스 상태 확인",
+          "ps -eo pid,stat,wchan:24,comm",
+          "STAT이 R(실행), S(대기), D(I/O 대기), Z(좀비) 중 무엇인가",
+          "D 상태면 스토리지/커널 I/O, Z면 부모 wait() 누락"
+        ],
+        [
+          "2단계: 현재 시스템 콜 확인",
+          "strace -f -p <PID>",
+          "futex(), epoll_wait(), read(), connect() 어디서 멈춰 있는가",
+          "futex 멈춤이면 스레드 락/데드락, read면 상대 응답 대기"
+        ],
+        [
+          "3단계: FD 한도 점검",
+          "ls /proc/<PID>/fd | wc -l; ulimit -n",
+          "열린 FD 수가 soft/hard limit에 도달해 EMFILE 발생",
+          "누수된 파일/소켓 닫기 또는 LimitNOFILE 상향"
+        ],
+        [
+          "4단계: 소켓 큐 점검",
+          "ss -lntp / ss -antp",
+          "LISTEN 소켓 Recv-Q 포화(백로그 초과) 또는 CLOSE-WAIT 누적",
+          "Recv-Q 포화면 accept 병목, CLOSE-WAIT 누적이면 앱 close() 누락"
+        ]
       ]
     }
   ],
@@ -158,28 +309,53 @@
     "title": "OS + Linux 학습 로드맵 · 관측 치트시트 · 연습 환경",
     "summary": "운영체제 이론 도식과 Linux 실전 관측 명령, 1줄 Docker Ubuntu 실습 환경을 한눈에 정리합니다.",
     "intro": "운영체제는 용어를 암기하기보다 하드웨어에서 사용자 앱까지 데이터가 흐르는 계층과 경계를 먼저 잡은 뒤, 실제 Linux 셸에서 눈으로 확인하면 가장 빠르게 체득됩니다. 아래 4단계 순서로 1부 입문을 완주하고 실습과 진단 표를 반복해 보세요.",
-    "keywords": ["로드맵", "치트시트", "연습 환경", "docker", "ubuntu", "linux", "관측", "명령어", "procfs"],
-    "featuredViews": ["LAY-01", "C1-01", "C2-01"],
+    "keywords": [
+      "로드맵",
+      "치트시트",
+      "연습 환경",
+      "docker",
+      "ubuntu",
+      "linux",
+      "관측",
+      "명령어",
+      "procfs"
+    ],
+    "featuredViews": [
+      "LAY-01",
+      "C1-01",
+      "C2-01"
+    ],
     "roadmap": [
       {
         "title": "1단계 · 베어메탈 한계와 전체 시스템 지도",
         "desc": "운영체제가 왜 CPU·메모리·파일 추상화를 제공하는지 비교하고, 사용자 앱·glibc·커널·하드웨어의 큰 지도를 익힙니다.",
-        "views": ["LAY-01", "C1-01"]
+        "views": [
+          "LAY-01",
+          "C1-01"
+        ]
       },
       {
         "title": "2단계 · 권한 경계(Ring 3/0)와 시스템 콜 왕복",
         "desc": "사용자 모드와 커널 모드를 나누는 트랩 경계와 스택 분리를 이해하고, strace 실습으로 read() 8단계 흐름을 직접 추적합니다.",
-        "views": ["LAY-02", "DYN-01"]
+        "views": [
+          "LAY-02",
+          "DYN-01"
+        ]
       },
       {
         "title": "3단계 · 메모리 계층과 부팅 시퀀스",
         "desc": "레지스터~NVMe 간 지연 시간 차이와 페이지 캐시·지역성을 파악하고, 전원 인가부터 PID 1 systemd까지 부팅 경로를 따라갑니다.",
-        "views": ["LAY-03", "DYN-02"]
+        "views": [
+          "LAY-03",
+          "DYN-02"
+        ]
       },
       {
         "title": "4단계 · 커널 5대 서브시스템과 장애 진단 연결",
         "desc": "프로세스·동기화·메모리·VFS·I/O가 커널 안에서 어떻게 맞물리는지 확인한 뒤 아래 장애 진단 표·실전 점검으로 개념을 검증합니다.",
-        "views": ["C2-01"]
+        "views": [
+          "C2-01"
+        ]
       }
     ],
     "cheatsheet": [
@@ -211,13 +387,31 @@
     },
     "shellTable": {
       "title": "실습 셸 · /proc 핵심 표기 빠른 참조",
-      "cols": ["경로 / 표기", "의미와 관측 포인트"],
+      "cols": [
+        "경로 / 표기",
+        "의미와 관측 포인트"
+      ],
       "rows": [
-        ["/proc/cpuinfo · /proc/meminfo", "커널이 실시간으로 생성해 노출하는 CPU 코어·캐시·물리 메모리 통계"],
-        ["/proc/<PID>/status · maps", "특정 프로세스의 상태(R/S/D/Z), RSS 메모리, 가상 주소 영역 매핑"],
-        ["/proc/<PID>/fd/", "프로세스가 현재 열어 둔 파일 디스크립터(0 stdin, 1 stdout, 2 stderr, 3+ 파일·소켓)"],
-        ["Ring 3 ↔ Ring 0", "사용자 모드(비특권)와 커널 모드(특권) 사이의 CPU 하드웨어 보호 경계"],
-        ["strace -f / -c / -e", "-f 자식 프로세스·스레드 추적, -c 호출별 횟수·시간 요약, -e 특정 syscall 필터"]
+        [
+          "/proc/cpuinfo · /proc/meminfo",
+          "커널이 실시간으로 생성해 노출하는 CPU 코어·캐시·물리 메모리 통계"
+        ],
+        [
+          "/proc/<PID>/status · maps",
+          "특정 프로세스의 상태(R/S/D/Z), RSS 메모리, 가상 주소 영역 매핑"
+        ],
+        [
+          "/proc/<PID>/fd/",
+          "프로세스가 현재 열어 둔 파일 디스크립터(0 stdin, 1 stdout, 2 stderr, 3+ 파일·소켓)"
+        ],
+        [
+          "Ring 3 ↔ Ring 0",
+          "사용자 모드(비특권)와 커널 모드(특권) 사이의 CPU 하드웨어 보호 경계"
+        ],
+        [
+          "strace -f / -c / -e",
+          "-f 자식 프로세스·스레드 추적, -c 호출별 횟수·시간 요약, -e 특정 syscall 필터"
+        ]
       ]
     }
   },
@@ -269,31 +463,364 @@
     "brendangregg_use": [
       "Brendan Gregg · The USE Method (brendangregg.com)",
       "https://www.brendangregg.com/usemethod.html"
+    ],
+    "man_fork": [
+      "Linux fork(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/fork.2.html"
+    ],
+    "man_execve": [
+      "Linux execve(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/execve.2.html"
+    ],
+    "man_wait": [
+      "Linux wait(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/wait.2.html"
+    ],
+    "man_clone": [
+      "Linux clone(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/clone.2.html"
+    ],
+    "man_signal": [
+      "Linux signal(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/signal.7.html"
+    ],
+    "man_futex": [
+      "Linux futex(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/futex.2.html"
+    ],
+    "man_pthreads": [
+      "Linux pthreads(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/pthreads.7.html"
+    ],
+    "man_sched": [
+      "Linux sched(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/sched.7.html"
+    ],
+    "man_pipe": [
+      "Linux pipe(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/pipe.7.html"
+    ],
+    "man_unix": [
+      "Linux unix(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/unix.7.html"
+    ],
+    "man_shm_overview": [
+      "Linux shm_overview(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/shm_overview.7.html"
+    ],
+    "man_ipc": [
+      "Linux sysvipc(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/sysvipc.7.html"
+    ],
+    "man_taskset": [
+      "Linux taskset(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/taskset.1.html"
+    ],
+    "man_nice": [
+      "Linux nice(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/nice.1.html"
+    ],
+    "kernel_cfs": [
+      "Linux Kernel CFS 스케줄러 설계 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/scheduler/sched-design-CFS.html"
+    ],
+    "kernel_eevdf": [
+      "Linux Kernel EEVDF 스케줄러 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/scheduler/sched-eevdf.html"
+    ],
+    "kernel_locking": [
+      "Linux Kernel 락 유형 및 규칙 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/locking/locktypes.html"
     ]
   },
   "searchAliases": {
-    "커널": ["OS 커널", "Kernel Mode", "Ring 0", "C2-01"],
-    "시스템콜": ["시스템 콜", "syscall", "strace", "DYN-01"],
-    "트랩": ["CPU 트랩 게이트", "syscall", "LAY-02", "DYN-01"],
-    "부팅": ["UEFI", "GRUB 부트로더", "initramfs", "systemd", "DYN-02"],
-    "캐시": ["L1 캐시", "L2 캐시", "L3 공유 캐시", "페이지 캐시", "LAY-03"],
-    "프로세스": ["프로세스", "프로세스·스케줄러", "LAY-01", "C2-01"],
-    "메모리": ["가상 메모리", "주기억장치 RAM", "MMU", "LAY-03"],
-    "권한": ["User Mode", "Kernel Mode", "Ring 0", "Ring 3", "LAY-02"],
-    "유저모드": ["User Mode", "Ring 3", "사용자 앱", "LAY-02"],
-    "커널모드": ["Kernel Mode", "Ring 0", "OS 커널", "LAY-02"],
-    "디스크": ["NVMe SSD", "VFS · 파일시스템", "페이지 캐시", "LAY-03"],
-    "파일": ["VFS", "inode", "페이지 캐시", "DYN-01"],
-    "진단": ["장애 진단 표", "트러블슈팅", "strace", "vmstat"],
-    "로드맵": ["학습 로드맵", "치트시트", "연습 환경"],
-    "치트시트": ["관측 치트시트", "학습 로드맵", "docker"],
-    "베어메탈": ["베어메탈 실행", "LAY-01"],
-    "부트로더": ["GRUB 부트로더", "UEFI", "DYN-02"],
-    "인터럽트": ["하드웨어 인터럽트", "트랩", "C2-01"],
-    "스택": ["사용자 스택", "커널 스택", "LAY-02"],
-    "가상메모리": ["가상 메모리", "가상 메모리 관리자", "MMU"],
-    "페이지캐시": ["페이지 캐시", "OS 페이지 캐시", "LAY-03"],
-    "네트워크": ["네트워크 카드 NIC", "I/O·네트워크 스택", "C1-01", "C2-01"],
-    "실습": ["strace", "dmesg", "uname", "LAY-01", "DYN-01", "DYN-02"]
+    "커널": [
+      "OS 커널",
+      "Kernel Mode",
+      "Ring 0",
+      "C2-01"
+    ],
+    "시스템콜": [
+      "시스템 콜",
+      "syscall",
+      "strace",
+      "DYN-01"
+    ],
+    "트랩": [
+      "CPU 트랩 게이트",
+      "syscall",
+      "LAY-02",
+      "DYN-01"
+    ],
+    "부팅": [
+      "UEFI",
+      "GRUB 부트로더",
+      "initramfs",
+      "systemd",
+      "DYN-02"
+    ],
+    "캐시": [
+      "L1 캐시",
+      "L2 캐시",
+      "L3 공유 캐시",
+      "페이지 캐시",
+      "LAY-03"
+    ],
+    "프로세스": [
+      "프로세스",
+      "프로세스·스케줄러",
+      "LAY-01",
+      "C2-01"
+    ],
+    "메모리": [
+      "가상 메모리",
+      "주기억장치 RAM",
+      "MMU",
+      "LAY-03"
+    ],
+    "권한": [
+      "User Mode",
+      "Kernel Mode",
+      "Ring 0",
+      "Ring 3",
+      "LAY-02"
+    ],
+    "유저모드": [
+      "User Mode",
+      "Ring 3",
+      "사용자 앱",
+      "LAY-02"
+    ],
+    "커널모드": [
+      "Kernel Mode",
+      "Ring 0",
+      "OS 커널",
+      "LAY-02"
+    ],
+    "디스크": [
+      "NVMe SSD",
+      "VFS · 파일시스템",
+      "페이지 캐시",
+      "LAY-03"
+    ],
+    "파일": [
+      "VFS",
+      "inode",
+      "페이지 캐시",
+      "DYN-01"
+    ],
+    "진단": [
+      "장애 진단 표",
+      "트러블슈팅",
+      "strace",
+      "vmstat"
+    ],
+    "로드맵": [
+      "학습 로드맵",
+      "치트시트",
+      "연습 환경"
+    ],
+    "치트시트": [
+      "관측 치트시트",
+      "학습 로드맵",
+      "docker"
+    ],
+    "베어메탈": [
+      "베어메탈 실행",
+      "LAY-01"
+    ],
+    "부트로더": [
+      "GRUB 부트로더",
+      "UEFI",
+      "DYN-02"
+    ],
+    "인터럽트": [
+      "하드웨어 인터럽트",
+      "트랩",
+      "C2-01"
+    ],
+    "스택": [
+      "사용자 스택",
+      "커널 스택",
+      "LAY-02"
+    ],
+    "가상메모리": [
+      "가상 메모리",
+      "가상 메모리 관리자",
+      "MMU"
+    ],
+    "페이지캐시": [
+      "페이지 캐시",
+      "OS 페이지 캐시",
+      "LAY-03"
+    ],
+    "네트워크": [
+      "네트워크 카드 NIC",
+      "I/O·네트워크 스택",
+      "C1-01",
+      "C2-01"
+    ],
+    "실습": [
+      "strace",
+      "dmesg",
+      "uname",
+      "LAY-01",
+      "DYN-01",
+      "DYN-02"
+    ],
+    "포크": [
+      "fork",
+      "Copy-on-Write",
+      "생성 (New)",
+      "DYN-03"
+    ],
+    "좀비": [
+      "좀비 프로세스",
+      "좀비 (Zombie)",
+      "DYN-03"
+    ],
+    "고아": [
+      "고아 프로세스",
+      "PID 1 systemd",
+      "DYN-03"
+    ],
+    "스레드": [
+      "스레드",
+      "커널 스레드 (OS Thread)",
+      "clone() 시스템 콜",
+      "AUX-01"
+    ],
+    "코루틴": [
+      "코루틴",
+      "코루틴 (유저 스레드)",
+      "사용자 공간 런타임 스케줄러",
+      "AUX-01"
+    ],
+    "문맥전환": [
+      "문맥 전환",
+      "컨텍스트 스위치",
+      "레지스터 문맥",
+      "DYN-04"
+    ],
+    "스케줄러": [
+      "CFS · EEVDF 스케줄러",
+      "프로세스·스케줄러",
+      "vruntime",
+      "C3-02",
+      "AUX-02"
+    ],
+    "시그널": [
+      "시그널",
+      "시그널 전달 (Signal)",
+      "시그널 마스크 · 핸들러",
+      "DYN-05"
+    ],
+    "파이프": [
+      "파이프",
+      "익명 파이프 (Pipe)",
+      "이름 있는 파이프 (FIFO)",
+      "AUX-03"
+    ],
+    "소켓": [
+      "유닉스 도메인 소켓",
+      "epoll",
+      "AUX-03"
+    ],
+    "공유메모리": [
+      "공유 메모리",
+      "공유 메모리 (Shared Memory)",
+      "공유 주소 공간 (Code·Heap)",
+      "AUX-03"
+    ],
+    "경쟁상태": [
+      "경쟁 상태",
+      "경쟁 상태 (Race Condition)",
+      "임계 구역",
+      "DYN-06"
+    ],
+    "임계구역": [
+      "임계 구역",
+      "임계 구역 (Critical Section)",
+      "경쟁 상태",
+      "C2-03"
+    ],
+    "원자연산": [
+      "원자적 연산 (Atomic)",
+      "CAS",
+      "CAS (Compare-And-Swap)",
+      "C3-03"
+    ],
+    "스핀락": [
+      "스핀락",
+      "스핀락 (Spinlock)",
+      "C3-03",
+      "DYN-07"
+    ],
+    "뮤텍스": [
+      "뮤텍스",
+      "뮤텍스 (Mutex)",
+      "Futex",
+      "C3-03",
+      "DYN-07"
+    ],
+    "퓨텍스": [
+      "Futex",
+      "Futex (Fast Userspace Mutex)",
+      "Futex 커널 대기 큐",
+      "C3-03",
+      "DYN-07"
+    ],
+    "세마포어": [
+      "세마포어",
+      "세마포어 (Semaphore)",
+      "유한 버퍼 (Bounded Buffer)",
+      "AUX-04"
+    ],
+    "조건변수": [
+      "조건 변수",
+      "조건 변수 (Condition Variable)",
+      "유한 버퍼 (Bounded Buffer)",
+      "AUX-04"
+    ],
+    "읽기쓰기락": [
+      "RWLock",
+      "읽기-쓰기 락 (RWLock)",
+      "AUX-04"
+    ],
+    "교착상태": [
+      "데드락",
+      "교착 상태 순환 (Deadlock)",
+      "전역 락 순서 (Lock Ordering)",
+      "AUX-05"
+    ],
+    "데드락": [
+      "데드락",
+      "교착 상태 순환 (Deadlock)",
+      "교착 탐지 · 복구 (lockdep/gdb)",
+      "AUX-05"
+    ],
+    "캐시일관성": [
+      "MESI",
+      "MESI 캐시 일관성 프로토콜",
+      "False Sharing",
+      "AUX-06"
+    ],
+    "거짓공유": [
+      "False Sharing",
+      "거짓 공유 (False Sharing)",
+      "AUX-06"
+    ],
+    "메모리배리어": [
+      "Memory Barrier",
+      "메모리 배리어 (Memory Barrier)",
+      "스토어 버퍼 (Store Buffer)",
+      "AUX-06"
+    ],
+    "가상실행시간": [
+      "vruntime",
+      "vruntime (가상 실행 시간)",
+      "CFS · EEVDF 스케줄러",
+      "C3-02"
+    ]
   }
 }

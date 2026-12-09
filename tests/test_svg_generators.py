@@ -202,6 +202,65 @@ class TestSvgGenerators(unittest.TestCase):
             if el.attrib.get("tabindex") == "0":
                 self.assertTrue(el.attrib.get("aria-label"))
 
+    def test_bidirectional_edge_pills_do_not_overlap_horizontal_or_vertical(self):
+        elements = {
+            "a": {"name": "실행 상태", "kindKo": "상태", "short": "CPU 점유"},
+            "b": {"name": "준비 상태", "kindKo": "상태", "short": "런큐 대기"},
+            "c": {"name": "대기 상태", "kindKo": "상태", "short": "I/O 대기"},
+            "d": {"name": "종료 상태", "kindKo": "상태", "short": "자원 회수"},
+        }
+        view = {
+            "id": "C2-02",
+            "typ": "graph",
+            "nodes": [
+                {"id": "a", "col": 0, "row": 0, "tone": "green"},
+                {"id": "b", "col": 1, "row": 0, "tone": "blue"},
+                {"id": "c", "col": 0, "row": 1, "tone": "amber"},
+                {"id": "d", "col": 1, "row": 1, "tone": "slate"},
+            ],
+            "edges": [
+                {"source": "a", "target": "b", "label": "preempt", "labelKo": "타임슬라이스 만료", "kind": "전환", "kindCode": "A"},
+                {"source": "b", "target": "a", "label": "dispatch", "labelKo": "스케줄러 선택 디스패치", "kind": "전환", "kindCode": "D"},
+                {"source": "a", "target": "c", "label": "sleep", "labelKo": "I/O 대기 진입", "kind": "전환", "kindCode": "O"},
+                {"source": "c", "target": "a", "label": "wakeup", "labelKo": "완료 인터럽트 깨움", "kind": "전환", "kindCode": "D"},
+            ],
+        }
+        svg, _ = svg_graph.render_graph(view, elements, {})
+        root = ET.fromstring(svg)
+        pill_rects: dict[int, tuple[float, float, float, float]] = {}
+        for g in root.iter():
+            if "data-edge" in g.attrib:
+                idx = int(g.attrib["data-edge"])
+                rect = next((ch for ch in g if ch.tag.endswith("rect")), None)
+                self.assertIsNotNone(rect)
+                rx = float(rect.attrib["x"])
+                ry = float(rect.attrib["y"])
+                rw = float(rect.attrib["width"])
+                rh = float(rect.attrib["height"])
+                self.assertEqual(rh, 18.0)
+                pill_rects[idx] = (rx, ry, rw, rh)
+
+        self.assertEqual(set(pill_rects.keys()), {0, 1, 2, 3})
+        # Horizontal pair (a <-> b): pills must not overlap and must stay >= 24px apart vertically
+        h0, h1 = pill_rects[0], pill_rects[1]
+        self.assertFalse(svg_common.rects_overlap(h0, h1), f"Horizontal pills overlap: {h0} vs {h1}")
+        self.assertGreaterEqual(abs(h1[1] - h0[1]), 24.0)
+
+        # Vertical pair (a <-> c): pills must not overlap and must be horizontally separated
+        v0, v1 = pill_rects[2], pill_rects[3]
+        self.assertFalse(svg_common.rects_overlap(v0, v1), f"Vertical pills overlap: {v0} vs {v1}")
+        cx0 = v0[0] + v0[2] / 2.0
+        cx1 = v1[0] + v1[2] / 2.0
+        self.assertGreaterEqual(abs(cx1 - cx0), 32.0)
+
+    def test_render_graph_handles_empty_element_name_safely(self):
+        elements = {"empty": {"name": "", "kindKo": "플레이스홀더", "short": "빈 이름"}}
+        view = {"id": "T-EMPTY", "typ": "graph", "nodes": [{"id": "empty", "col": 0, "row": 0}], "edges": []}
+        svg, geom = svg_graph.render_graph(view, elements, {})
+        ET.fromstring(svg)
+        self.assertEqual(len(geom["boxes"]), 1)
+        self.assertIn('data-node="empty"', svg)
+
 
 if __name__ == "__main__":
     unittest.main()
