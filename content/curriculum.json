@@ -1,0 +1,55 @@
+{
+  "title": "OS Atlas",
+  "subtitle": "운영체제 아키텍처 학습 지도",
+  "parts": [
+    {
+      "id": "p1",
+      "title": "1. 입문 · 컴퓨터 구조와 OS 역할"
+    }
+  ],
+  "order": [
+    "LAY-01",
+    "C1-01",
+    "LAY-02",
+    "DYN-01",
+    "LAY-03",
+    "DYN-02",
+    "C2-01"
+  ],
+  "nav": {
+    "kernel": "C2-01",
+    "cpu": "LAY-02",
+    "syscall": "DYN-01",
+    "trap": "DYN-01",
+    "ram": "LAY-03",
+    "bootloader": "DYN-02",
+    "uefi": "DYN-02",
+    "initramfs": "DYN-02",
+    "systemd": "DYN-02",
+    "interrupt": "LAY-02",
+    "virt_mem": "LAY-03"
+  },
+  "parentMap": {
+    "LAY-02": "C1-01",
+    "DYN-01": "LAY-02",
+    "LAY-03": "C1-01",
+    "DYN-02": "C1-01",
+    "C2-01": "C1-01"
+  },
+  "layerSets": {
+    "LAY": [
+      [
+        "LAY-01",
+        "베어메탈→OS"
+      ],
+      [
+        "LAY-02",
+        "User/Kernel"
+      ],
+      [
+        "LAY-03",
+        "캐시 계층"
+      ]
+    ]
+  }
+}

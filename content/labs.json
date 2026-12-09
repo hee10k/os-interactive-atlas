@@ -1,0 +1,83 @@
+[
+  {
+    "view": "LAY-01",
+    "title": "실행 중인 커널·CPU·메모리 환경 파악",
+    "env": "로컬 셸",
+    "start": "로컬 Linux/macOS 터미널 또는 Docker Ubuntu 24.04 연습 컨테이너 셸이 열려 있습니다.",
+    "task": "현재 시스템이 어떤 커널 버전과 CPU 아키텍처 위에서 동작 중인지 확인하고, 코어 수·캐시·메모리 구성을 조회합니다. 호스트가 macOS라면 Docker 연습 컨테이너 안에서 /proc/cpuinfo와 free -h까지 함께 비교해 봅니다.",
+    "success": "uname -a로 커널 이름과 아키텍처를 읽고, lscpu 또는 /proc/cpuinfo(macOS는 sysctl)로 물리·논리 CPU 수와 전체 RAM 용량을 구분해 설명할 수 있으면 완료입니다.",
+    "files": {
+      "inspect-host.sh": "#!/bin/sh\necho \"=== Kernel & Arch ===\"\nuname -a\nif [ -f /proc/cpuinfo ]; then\n  echo \"=== Linux CPU & Memory ===\"\n  lscpu | grep -E 'Architecture|CPU\\(s\\)|Model name|L[123]'\n  head -n 12 /proc/cpuinfo\n  free -h\nelse\n  echo \"=== macOS Hardware ===\"\n  sysctl -n machdep.cpu.brand_string\n  sysctl -n hw.ncpu hw.memsize\nfi"
+    },
+    "commands": "# 1) 커널 이름·릴리스·아키텍처 확인 (Linux/macOS 공통)\nuname -a\n\n# 2) Linux 환경 (또는 Docker Ubuntu 컨테이너 내부)\nlscpu | grep -E 'Architecture|CPU\\(s\\)|Model name|cache'\nhead -n 15 /proc/cpuinfo\nfree -h\n\n# 3) macOS 로컬 셸인 경우 CPU·메모리 확인\nsysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize",
+    "answer": "uname -a는 현재 실행 중인 OS 커널(예: Linux 6.8.x 또는 Darwin)과 CPU 아키텍처(x86_64/arm64)를 보여 줍니다. Linux에서 /proc/cpuinfo와 free -h는 실제 디스크 파일이 아니라 커널이 procfs 가상 파일시스템을 통해 메모리와 CPU 정보를 실시간 텍스트로 생성해 노출하는 인터페이스입니다. free -h에서는 free 열보다 페이지 캐시 회수 가능분까지 포함한 available 열로 실제 여유 메모리를 판단해야 합니다.",
+    "docs": {
+      "label": "proc(5) · /proc/cpuinfo 및 /proc/meminfo 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man5/proc.5.html"
+    },
+    "next": ["DYN-01", "C1-01"],
+    "quiz": {
+      "question": "Linux에서 cat /proc/cpuinfo 명령을 실행했을 때 커널 내부에서 실제로 일어나는 동작은 무엇인가요?",
+      "choices": [
+        "디스크에서 정적 텍스트 파일을 읽는 것이 아니라, VFS와 procfs 핸들러가 커널이 파악 중인 CPU 정보를 동적으로 생성해 반환한다",
+        "사용자 셸이 Ring 3 권한으로 직접 CPUID 레지스터와 바이오스 ROM을 읽어 화면에 출력한다",
+        "systemd가 부팅할 때 한 번만 디스크에 기록한 로그 파일을 cat으로 그대로 출력한다"
+      ],
+      "answer": 0,
+      "why": "/proc는 디스크 블록을 차지하지 않는 메모리 기반 가상 파일시스템(procfs)입니다. read() 시스템 콜이 VFS를 거쳐 procfs에 도달하면 커널이 현재 하드웨어·프로세스 상태를 즉시 문자열로 만들어 응답합니다."
+    }
+  },
+  {
+    "view": "DYN-01",
+    "title": "strace로 시스템 콜 트랩 왕복 추적",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 --cap-add=SYS_PTRACE 옵션으로 실행한 Ubuntu 24.04 Docker 컨테이너에 접속한 상태입니다.",
+    "task": "strace로 파일 입출력 명령과 간단한 셸 스크립트를 감싸 실행해, 사용자 앱이 openat, read, write, close 시스템 콜 경계를 실제로 몇 번 넘는지와 실패 시 errno(-ENOENT)가 어떻게 기록되는지 관측합니다.",
+    "success": "strace -e trace=openat,read,write,close 출력에서 파일 디스크립터 번호(fd)가 openat으로 발급되고 read/write에 전달된 뒤 close로 닫히는 왕복 흐름을 확인하고, 없는 파일을 열었을 때 -1 ENOENT 반환을 확인하면 완료입니다.",
+    "files": {
+      "trace_demo.sh": "#!/bin/sh\necho \"os-atlas-syscall-demo\" > /tmp/atlas_demo.txt\ncat /tmp/atlas_demo.txt\nrm -f /tmp/atlas_demo.txt"
+    },
+    "commands": "# 0) Ubuntu 컨테이너에서 strace 설치 (최초 1회)\napt-get update && apt-get install -y strace\n\n# 1) 파일 읽기 경로의 openat·read·write·close 시스템 콜 추적\nstrace -e trace=openat,read,write,close cat /etc/hostname\n\n# 2) 없는 파일을 열어 커널의 -ENOENT 반환과 errno 매핑 확인\nstrace -e trace=openat cat /tmp/no_such_file_atlas\n\n# 3) 시스템 콜 종류별 호출 횟수와 커널 체류 시간 통계 보기\nstrace -c ls /etc",
+    "answer": "strace는 ptrace 메커니즘을 사용해 대상 프로세스가 Ring 3에서 Ring 0으로 진입하는 시점과 복귀하는 시점을 가로챕니다. cat /etc/hostname 출력에서 openat(..., O_RDONLY) = 3으로 파일 디스크립터 3번이 발급되고, 이어 read(3, ..., 131072)가 파일 내용을 읽은 뒤 write(1, ...)로 표준 출력에 쓰고 close(3)으로 닫는 전체 왕복을 확인할 수 있습니다. 없는 파일을 열면 커널이 반환한 -ENOENT를 strace가 '= -1 ENOENT (No such file or directory)'로 해석해 보여 줍니다.",
+    "docs": {
+      "label": "strace(1) · syscalls(2) 공식 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/strace.1.html"
+    },
+    "next": ["DYN-02", "LAY-02"],
+    "quiz": {
+      "question": "strace로 프로그램 실행을 추적했을 때, 문자열 길이를 재는 strlen() 호출이 출력에 전혀 보이지 않는 이유는 무엇인가요?",
+      "choices": [
+        "strlen()은 시스템 콜 경계를 넘지 않고 사용자 공간(Ring 3)의 glibc 라이브러리 내부 명령어로만 완료되기 때문이다",
+        "strace는 보안상 문자열 관련 시스템 콜을 기본 필터에서 모두 숨기기 때문이다",
+        "strlen()은 부팅 시 initramfs 단계에서 미리 계산되어 캐시되기 때문이다"
+      ],
+      "answer": 0,
+      "why": "strace는 Ring 3과 Ring 0 사이의 시스템 콜 진입·복귀 경계만 추적합니다. 메모리 복사나 문자열 계산 같은 순수 연산은 커널 특권이 필요 없어 glibc가 사용자 모드에서 바로 처리하므로 strace에 잡히지 않습니다."
+    }
+  },
+  {
+    "view": "DYN-02",
+    "title": "dmesg와 systemd-analyze로 부팅 단계 관측",
+    "env": "커널·VM",
+    "start": "systemd가 PID 1로 부팅된 실제 Linux 서버 또는 Linux 가상머신(VM) 터미널입니다. (컨테이너는 호스트 커널을 공유하므로 전체 부팅 로그와 systemd 분석이 제한됩니다.)",
+    "task": "부팅 직후 커널 초기화 링 버퍼(dmesg)에서 initramfs·스토리지·CPU 초기화 흔적을 찾고, systemd-analyze로 커널 단계와 사용자 공간(systemd) 단계의 부팅 소요 시간을 구분해 확인합니다.",
+    "success": "ps -p 1로 PID 1이 systemd임을 확인하고, systemd-analyze 출력에서 kernel 시간과 userspace 시간을 분리해 읽었으며, dmesg에서 커널 초기화와 루트 마운트 로그를 찾았으면 완료입니다.",
+    "commands": "# 1) PID 1 최초 사용자 프로세스 확인\nps -p 1 -o pid,ppid,comm,args\n\n# 2) 커널 초기화 vs 사용자 공간(systemd) 부팅 시간 분리\nsystemd-analyze\nsystemd-analyze blame | head -n 10\n\n# 3) 커널 부팅 링 버퍼에서 초기 메모리·스토리지·initramfs 로그 확인\ndmesg -T | head -n 25\ndmesg -T | grep -iE 'initrd|initramfs|mount|nvme|ext4' | head -n 15",
+    "answer": "systemd-analyze는 'Startup finished in Xs (kernel) + Ys (initrd) + Zs (userspace)' 형태로 부팅 시퀀스의 4·5·6~7단계 소요 시간을 정확히 나누어 보여 줍니다. dmesg 초반부에는 커널이 CPU 코어와 물리 RAM 영역을 파악하고 initramfs를 거쳐 실제 루트 파일시스템을 마운트한 기록이 시간순으로 남습니다. ps -p 1을 보면 커널이 마지막에 실행한 /sbin/init이 현재 systemd로 살아 있음을 확인할 수 있습니다.",
+    "docs": {
+      "label": "systemd 공식 문서 (bootup · systemd-analyze)",
+      "url": "https://systemd.io/"
+    },
+    "next": ["C2-01", "LAY-01"],
+    "quiz": {
+      "question": "Docker 컨테이너 안에서 systemctl이나 systemd-analyze를 실행했을 때 흔히 오류가 발생하는 근본적인 이유는 무엇인가요?",
+      "choices": [
+        "컨테이너는 호스트 커널을 공유하며 독립 부팅 과정 없이 앱 프로세스를 PID 1로 실행하므로 systemd가 부팅 초기화 주체로 동작하지 않기 때문이다",
+        "Docker 컨테이너 내부에는 Ring 3 사용자 모드가 존재하지 않고 모든 코드가 Ring 0으로 실행되기 때문이다",
+        "컨테이너는 UEFI 펌웨어 없이 실행되므로 VFS 계층 자체가 비활성화되기 때문이다"
+      ],
+      "answer": 0,
+      "why": "컨테이너는 가상머신처럼 BIOS/UEFI → 부트로더 → 커널 부팅 → PID 1 systemd 흐름을 거치지 않고, 이미 떠 있는 호스트 커널 위에서 격리된 namespace로 응용 프로세스만 즉시 PID 1로 실행합니다."
+    }
+  }
+]
