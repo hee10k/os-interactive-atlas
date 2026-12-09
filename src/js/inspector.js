@@ -359,7 +359,7 @@ Atlas.labPanel = (id) => {
       '<p><a href="' +
       Atlas.esc(lab.docs) +
       '" target="_blank" rel="noopener noreferrer">실습 공식 문서 ↗</a></p>';
-  } else if (lab.docs && typeof lab.docs === 'object' && lab.docs.url) {
+  } else if (lab.docs && typeof lab.docs === 'object' && /^https?:\/\//i.test(lab.docs.url || '')) {
     docsHtml =
       '<p><a href="' +
       Atlas.esc(lab.docs.url) +
@@ -367,8 +367,11 @@ Atlas.labPanel = (id) => {
       Atlas.esc(lab.docs.label || '실습 공식 문서') +
       ' ↗</a></p>';
   } else if (lab.docs) {
-    docsHtml =
-      '<div class="os-docs-kw"><b>관련 매뉴얼</b><code>' + Atlas.esc(lab.docs) + '</code></div>';
+    const docText = typeof lab.docs === 'object' ? (lab.docs.label || lab.docs.url || '') : lab.docs;
+    if (docText) {
+      docsHtml =
+        '<div class="os-docs-kw"><b>관련 매뉴얼</b><code>' + Atlas.esc(docText) + '</code></div>';
+    }
   }
 
   const hasDiag = Boolean(Atlas.ref?.diagTables?.length || Atlas.ref?.mixedDrills?.length);

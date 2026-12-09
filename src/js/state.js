@@ -241,9 +241,11 @@ Atlas.syncHash = (push = false) => {
   const st = Atlas.state;
   try {
     if (push && hash !== location.hash) {
-      st.navIndex++;
-      st.navMax = st.navIndex;
-      history.pushState(Atlas.historySnapshot(), '', hash);
+      const nextNav = st.navIndex + 1;
+      history.pushState({ ...Atlas.historySnapshot(), navIndex: nextNav }, '', hash);
+      st.navIndex = nextNav;
+      st.navMax = nextNav;
+      if (st.cursor >= 0) st.hist = st.hist.slice(0, st.cursor + 1);
     } else {
       history.replaceState(Atlas.historySnapshot(), '', hash);
     }

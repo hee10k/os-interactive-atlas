@@ -328,7 +328,13 @@ Atlas.bindEvents = () => {
       const dlg = Atlas.$('modal');
       if (dlg?.open) dlg.close();
       if (typ === 'step') {
-        Atlas.go(id, { step: +idx });
+        if (id === st.view?.id) {
+          Atlas.setStep(+idx, true);
+        } else {
+          Atlas.go(id, { step: +idx, selected: { type: 'step', key: String(+idx) } });
+        }
+      } else if (id === st.view?.id) {
+        Atlas.select({ type: typ, key: idx }, true);
       } else {
         Atlas.go(id, { selected: { type: typ, key: idx } });
       }

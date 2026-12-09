@@ -13,7 +13,10 @@ Atlas.openModal = (title, html) => {
   const titleEl = Atlas.$('modal-title');
   const bodyEl = Atlas.$('modal-body');
   if (titleEl) titleEl.textContent = title;
-  if (bodyEl) bodyEl.innerHTML = html;
+  if (bodyEl) {
+    bodyEl.innerHTML = html;
+    bodyEl.scrollTop = 0;
+  }
   if (!dlg.open) dlg.showModal();
 };
 
@@ -564,7 +567,7 @@ Atlas.renderSearchResults = (query) => {
     if (!score) continue;
     const navTarget = Atlas.C.nav?.[k];
     const vid =
-      navTarget && Atlas.V[navTarget] && Atlas.viewHasNode(Atlas.V[navTarget], k)
+      navTarget && Atlas.V[navTarget] && Atlas.resolveFindPick(navTarget, k)
         ? navTarget
         : Atlas.matchingViews(k)[0];
     if (vid) {
