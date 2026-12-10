@@ -5,9 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -15,8 +19,10 @@ jobs:
           python-version: "3.12"
       - name: Run Python unit and content tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
-      - name: Build single-file index.html
-        run: python3 scripts/build.py
+      - name: Build single-file index.html and verify freshness
+        run: |
+          python3 scripts/build.py
+          git diff --exit-code -- index.html
       - name: Install Playwright Chromium
         run: |
           python3 -m pip install --upgrade pip
