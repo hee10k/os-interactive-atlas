@@ -1,0 +1,904 @@
+[
+  {
+    "id": "C2-07",
+    "part": "7. 가상화 · 컨테이너 격리 · 시스템 보안",
+    "typ": "graph",
+    "title": "보안 경계와 접근 제어 전체 구조 (UID · Capabilities · seccomp · LSM)",
+    "scope": "최소 권한 · 다층 방어 (C2)",
+    "summary": "전통 Unix의 DAC(UID·GID·rwx)와 SUID 전권 root의 위험성을 출발점으로, root 특권을 세분화한 Linux Capabilities, 시스템 콜 호출 자체를 필터링하는 seccomp-bpf, 그리고 root 프로세스조차 전역 보안 정책으로 통제하는 LSM(MAC · AppArmor · SELinux)까지의 다층 방어(Defense-in-Depth) 보안 구조를 조망합니다.",
+    "chapter": "CPU가 Ring 3와 Ring 0으로 사용자와 커널 경계를 분리하더라도, 사용자 프로세스 하나가 권한 상승으로 전지전능한 `root(UID 0)`를 얻거나 취약한 커널 시스템 콜을 호출할 수 있다면 시스템 전체가 무너집니다. 이를 막기 위해 현대 Linux는 단일 권한 검사에 기대지 않고 여러 겹의 **다층 방어(Defense-in-Depth)** 보안 경계를 겹쳐 세웁니다.\n\n#### 동작과 관계\n\n왼쪽 **1층: 사용자 실행 · 트랩 · 전통 DAC/SUID**에서는 `사용자 앱`이 파일을 열거나 소켓을 바인딩하기 위해 `시스템 콜 경계`로 진입하면, VFS가 전통적인 `DAC(UID · GID · 모드 비트)`로 프로세스의 `cred` 소유자·그룹과 파일 `rwx` 비트를 대조합니다. 하지만 전통 모델에서 `SUID · 전권 root 위험`처럼 `passwd`나 `ping` 실행 파일에 `Set-UID` 비트가 걸려 있으면 실행 순간 `euid=0`이 되어 해당 도구의 버그 하나가 시스템 전체 탈취로 직결되는 약점이 있습니다.\n\n가운데 **2층: 시스템 콜 필터 · 세분화 특권**은 이를 두 가지 축으로 좁힙니다. `Linux Capabilities`는 거대한 단일 `root` 권한을 `CAP_NET_BIND_SERVICE`(1024 미만 포트 열기), `CAP_SYS_PTRACE`, `CAP_NET_ADMIN` 등 수십 개 독립 특권 비트로 잘라 필요한 특권 한두 개만 부여합니다. 한편 `seccomp-bpf(시스템 콜 필터)`는 `syscall` 트랩 진입 직후(`secure_computing` 훅) 커널 내부에서 BPF 화이트리스트 필터를 돌려, 앱이 아예 쓰지 않는 위험한 시스템 콜(`kexec_load`, `ptrace`, `bpf` 등)의 호출 자체를 `EPERM`이나 `SIGSYS`로 즉시 차단합니다.\n\n오른쪽 **3층: 강제 접근 제어(MAC) · 커널 보호**에서는 `LSM · MAC (AppArmor·SELinux)`이 마지막 보루를 맡습니다. DAC와 Capabilities 검사를 모두 통과한 요청이라도 커널의 VFS·소켓·태스크 보안 훅(`security_file_open` 등)에서 전역 강제 접근 제어(MAC) 정책에 어긋나면 `UID 0` 프로세스조차 접근을 거부당하고 `OS 커널` 자원이 안전하게 보호됩니다.\n\n- **계층 간 연결**: `시스템 콜 경계`를 더블클릭하면 트랩 진입 경로(`DYN-01`)로, `OS 커널`을 더블클릭하면 커널 5대 서브시스템(`C2-01`)으로 이동합니다.\n- **컨테이너·하드웨어 보안 연결**: 하단 연관 도식에서 컨테이너의 보안 조합(`C3-08`), 프로세스·컨테이너·VM 격리 비교(`LAY-06`), 하드웨어 투기 실행 완화(`AUX-13`)로 이어집니다.\n\n#### 핵심 구분\n\n**`Linux Capabilities`, `seccomp-bpf`, `LSM(MAC)`은 서로 대체하는 기능이 아니라 서로 다른 보안 축을 방어합니다.** `Capabilities`는 '허용된 시스템 콜 안에서 **특권 작업 권한**을 얼마나 쪼갤 것인가', `seccomp-bpf`는 '커널 취약점 공격 표면을 줄이기 위해 **호출 가능한 시스템 콜 종류와 인자** 자체를 무엇으로 제한할 것인가', `LSM(SELinux·AppArmor)`은 '특정 프로세스 레이블/경로가 **어떤 파일·소켓 객체에 접근할 수 있는가**'를 통제합니다.\n\n따라서 파일의 `chmod 777`처럼 소유자가 임의로 권한을 열어 줄 수 있는 **DAC(임의적 접근 제어)**와 달리, **MAC(강제 접근 제어)**은 관리자와 커널이 정의한 전역 정책을 프로세스나 `root` 소유자도 우회할 수 없다는 점이 본질적 차이입니다.",
+    "docsKeywords": "man 7 capabilities, man 2 seccomp, docs.kernel.org/security/lsm.html, SELinux AppArmor DAC MAC",
+    "refs": ["ostep", "man_capabilities", "man_seccomp", "man_syscalls", "kernel_docs"],
+    "related": ["C2-01", "LAY-06", "C3-08", "AUX-13", "LAY-02", "DYN-01", "C3-06"],
+    "faqs": [
+      [
+        "웹 서버가 80번 포트를 열기 위해 SUID root 대신 Linux Capabilities를 쓰면 무엇이 달라지나요?",
+        "SUID root 바이너리는 실행 즉시 모든 root 권한(파일 삭제·커널 모듈 적재·전체 파일 읽기)을 얻어 취약점 발생 시 시스템이 통째로 뚫립니다. 반면 setcap 'cap_net_bind_service=+ep'를 부여하면 1024 미만 포트 바인딩 특권만 허용되고 나머지 모든 root 특권은 비활성화된 채 안전하게 실행됩니다.",
+        "find",
+        "C2-07|linux_caps",
+        "Linux Capabilities 보기"
+      ],
+      [
+        "UID 0(root) 프로세스가 파일을 열려고 하는데도 Permission denied가 발생하는 이유는 무엇인가요?",
+        "첫째로 컨테이너나 샌드박스에서 Capabilities가 박탈되었거나 seccomp-bpf가 openat() 계열 호출을 막았을 수 있고, 둘째로 SELinux나 AppArmor 같은 LSM 강제 접근 제어(MAC) 정책이 해당 프로세스 도메인에 그 파일 경로·레이블 접근을 금지했기 때문입니다.",
+        "find",
+        "C2-07|lsm_mac",
+        "LSM · MAC 보기"
+      ],
+      [
+        "seccomp-bpf는 커널에서 어느 시점에 동작하며 자식 프로세스에도 유지되나요?",
+        "seccomp-bpf 필터는 사용자가 syscall 명령으로 커널에 진입한 직후, 실제 시스템 콜 핸들러(sys_call_table)가 실행되기 바로 앞단의 secure_computing 훅에서 검사됩니다. 또한 한 번 PR_SET_SECCOMP로 설치된 필터는 fork()/execve()로 생성되는 모든 자식 프로세스에 강제 상속되며 해제가 불가능합니다.",
+        "find",
+        "C2-07|seccomp_bpf",
+        "seccomp-bpf 보기"
+      ]
+    ],
+    "check": {
+      "q": "웹 서버가 취약점에 노출되었을 때 root 권한 탈취와 커널 공격 표면을 줄이기 위해 적용하는 Linux 보안 기능들의 역할 구분으로 가장 정확한 것은 무엇인가요?",
+      "c": [
+        "SUID 비트는 모든 커널 시스템 콜을 차단하고, DAC는 SELinux 정책을 자동으로 해제한다",
+        "Linux Capabilities는 root 특권을 필요한 비트(예: CAP_NET_BIND_SERVICE)로 세분화하고, seccomp-bpf는 허용된 시스템 콜 목록만 통과시키며, LSM(MAC)은 커널 훅에서 전역 정책으로 객체 접근을 강제 통제한다",
+        "seccomp-bpf는 CPU L1 캐시를 비우고, Capabilities는 파일시스템 ext4 inode 번호를 암호화한다"
+      ],
+      "a": 1,
+      "why": "다층 방어 구조에서 Capabilities는 특권 분리를, seccomp-bpf는 시스템 콜 화이트리스트 샌드박싱을, LSM(AppArmor·SELinux)은 DAC/root를 넘어선 강제 접근 제어(MAC) 정책 집행을 각각 담당합니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 2,
+      "colW": 340,
+      "rowH": 172,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-entry-dac",
+        "label": "1층: 사용자 실행 · 트랩 · 전통 DAC/SUID",
+        "nodes": ["app", "suid_risk", "syscall", "dac_uid_gid"],
+        "tone": "amber"
+      },
+      {
+        "id": "g-filter-caps",
+        "label": "2층: 시스템 콜 필터 · 세분화 특권",
+        "nodes": ["seccomp_bpf", "linux_caps"],
+        "tone": "blue"
+      },
+      {
+        "id": "g-mac-kern",
+        "label": "3층: 강제 접근 제어(MAC) · 커널 보호",
+        "nodes": ["lsm_mac", "kernel"],
+        "tone": "purple"
+      }
+    ],
+    "nodes": [
+      { "id": "app", "col": 0, "row": 0, "tone": "green" },
+      { "id": "suid_risk", "col": 0, "row": 1, "tone": "red" },
+      { "id": "syscall", "col": 1, "row": 0, "tone": "purple" },
+      { "id": "dac_uid_gid", "col": 1, "row": 1, "tone": "amber" },
+      { "id": "seccomp_bpf", "col": 2, "row": 0, "tone": "blue" },
+      { "id": "linux_caps", "col": 2, "row": 1, "tone": "green" },
+      { "id": "lsm_mac", "col": 3, "row": 0, "tone": "purple" },
+      { "id": "kernel", "col": 3, "row": 1, "tone": "blue" }
+    ],
+    "edges": [
+      {
+        "source": "app",
+        "target": "syscall",
+        "label": "syscall trap (Ring 3->0)",
+        "labelKo": "시스템 콜 요청",
+        "kind": "경계 진입",
+        "kindCode": "A",
+        "explanation": "사용자 앱은 파일 열기, 소켓 생성, 프로세스 실행 등 모든 특권 자원 접근을 반드시 시스템 콜 트랩 경계를 통해 커널에 요청해야 합니다."
+      },
+      {
+        "source": "app",
+        "target": "suid_risk",
+        "label": "exec Set-UID binary (euid=0)",
+        "labelKo": "SUID 실행 승격",
+        "kind": "권한 상승 위험",
+        "kindCode": "F",
+        "explanation": "Set-UID 비트가 붙은 바이너리를 실행하면 호출자가 일반 사용자라도 execve() 순간 유효 UID가 파일 소유자(주로 root)로 승격되어 공격 대상이 됩니다."
+      },
+      {
+        "source": "suid_risk",
+        "target": "dac_uid_gid",
+        "label": "euid==0 bypasses rwx DAC",
+        "labelKo": "root DAC 우회",
+        "kind": "과도한 특권",
+        "kindCode": "F",
+        "explanation": "SUID로 얻은 UID 0은 전통 DAC 검사에서 대부분의 파일 소유자·rwx 제약을 통과하므로 작은 입력 검증 버그 하나가 전체 시스템 장악으로 이어집니다."
+      },
+      {
+        "source": "syscall",
+        "target": "seccomp_bpf",
+        "label": "secure_computing BPF filter",
+        "labelKo": "진입 직후 BPF 검사",
+        "kind": "화이트리스트 필터",
+        "kindCode": "F",
+        "explanation": "시스템 콜 디스패처 실행 직전 secure_computing 훅이 설치된 BPF 프로그램을 실행해 허용 목록에 없는 syscall을 EPERM이나 SIGSYS로 즉시 차단합니다."
+      },
+      {
+        "source": "seccomp_bpf",
+        "target": "lsm_mac",
+        "label": "allowed syscall -> LSM hook",
+        "labelKo": "허용 후 LSM 훅 검증",
+        "kind": "다층 보안 통과",
+        "kindCode": "O",
+        "explanation": "seccomp-bpf 화이트리스트를 통과한 시스템 콜이라도 실제 커널 객체(inode·소켓)에 닿기 전에 LSM 보안 훅을 추가로 통과해야 합니다."
+      },
+      {
+        "source": "syscall",
+        "target": "dac_uid_gid",
+        "label": "cred UID/GID vs inode mode",
+        "labelKo": "VFS 권한 비트 대조",
+        "kind": "임의적 검사",
+        "kindCode": "O",
+        "explanation": "파일·디렉터리 관련 시스템 콜은 프로세스 cred 구조체의 유효 UID/GID와 대상 inode의 rwxrwxrwx 모드 비트를 비교해 1차 DAC 검사를 수행합니다."
+      },
+      {
+        "source": "dac_uid_gid",
+        "target": "linux_caps",
+        "label": "split UID 0 -> cap bits",
+        "labelKo": "전권 root 세분화",
+        "kind": "최소 권한 전환",
+        "kindCode": "L",
+        "explanation": "단일 root(UID 0) 전권을 포기하고 CAP_NET_BIND_SERVICE 등 필요한 개별 특권 비트만 남기는 Linux Capabilities 모델로 최소 권한 원칙을 구현합니다."
+      },
+      {
+        "source": "linux_caps",
+        "target": "kernel",
+        "label": "capable(CAP_*) check",
+        "labelKo": "필요 특권만 통과",
+        "kind": "특권 검사",
+        "kindCode": "A",
+        "explanation": "커널 내부 특권 연산은 euid==0을 통째로 묻는 대신 capable(CAP_*)로 해당 작업에 대응하는 세부 Capability 비트가 켜져 있는지 정밀 검사합니다."
+      },
+      {
+        "source": "lsm_mac",
+        "target": "kernel",
+        "label": "SELinux/AppArmor MAC enforce",
+        "labelKo": "MAC 전역 정책 강제",
+        "kind": "강제 접근 제어",
+        "kindCode": "S",
+        "explanation": "SELinux와 AppArmor는 커널 보안 훅에서 전역 정책 규칙을 강제하여, UID 0이나 Capability를 가진 프로세스라도 허용되지 않은 파일·소켓 접근을 차단합니다."
+      },
+      {
+        "source": "seccomp_bpf",
+        "target": "linux_caps",
+        "label": "syscall filter vs priv bits",
+        "labelKo": "호출 차단 vs 특권 제한",
+        "kind": "보안 축 대조",
+        "kindCode": "L",
+        "explanation": "seccomp-bpf가 호출 가능한 시스템 콜 종류 자체를 좁혀 커널 공격 표면을 줄인다면, Capabilities는 허용된 호출 안에서 행사할 특권 범위를 세분화합니다."
+      }
+    ]
+  },
+  {
+    "id": "LAY-06",
+    "part": "7. 가상화 · 컨테이너 격리 · 시스템 보안",
+    "typ": "layout",
+    "template": "comparison-columns",
+    "title": "전통 프로세스 vs 컨테이너 vs 가상머신(Hypervisor) 배치 비교",
+    "subtitle": "격리 경계, 호스트 커널 공유 여부, 기동 시간과 실행 오버헤드 3단 아키텍처 대조",
+    "scope": "프로세스 · 컨테이너 · VM 비교",
+    "summary": "동일한 물리 하드웨어 위에서 실행되는 전통 Linux 프로세스, 단일 호스트 커널을 공유하며 namespace·cgroup v2·OverlayFS로 격리하는 Linux 컨테이너, 그리고 독립 게스트 OS 커널과 KVM/VT-x/EPT 하드웨어 가상화를 사용하는 가상머신(VM)의 보안 경계와 성능 특성을 3열로 대조합니다.",
+    "chapter": "서버 워크로드를 격리해 배포할 때 자주 부딪히는 질문은 '컨테이너는 가벼운 가상머신인가?'입니다. 결론부터 말하면 **컨테이너는 가상머신이 아니며**, 호스트 커널을 공유하는지 독립 게스트 커널을 부팅하는지에 따라 보안 경계와 기동 속도, 메모리 오버헤드가 극명하게 갈립니다.\n\n#### 동작과 관계\n\n왼쪽 **전통 Linux 프로세스** 열은 호스트 OS 위에 직접 실행되는 일반 프로그램입니다. `DAC · Capabilities`로 파일·특권 접근만 제한할 뿐, 같은 호스트의 루트 파일시스템(`/`), PID 트리, 네트워크 포트를 모두 공유하므로 한 프로세스가 다른 서비스를 보거나 자원을 독점하기 쉽습니다. 대신 가상화 계층이 전혀 없어 마이크로초 단위로 기동하며 오버헤드가 0%입니다.\n\n가운데 **Linux 컨테이너 (단일 커널 공유)** 열은 여전히 **단일 호스트 Linux 커널을 직접 공유**하지만, 커널이 제공하는 격리 기능들을 조합해 프로세스 주위에 투명한 벽을 세웁니다. `OverlayFS`로 읽기 전용 이미지와 쓰기 계층을 겹쳐 독립된 루트 파일시스템을 만들고, `namespace`가 PID·네트워크·마운트·UID 시야를 가리며, `cgroup v2`가 CPU·메모리 상한을 강제하고 `seccomp`가 시스템 콜을 제한합니다. 별도 OS 커널 부팅이 없어 밀리초 만에 기동하며 네이티브에 가까운 성능을 냅니다.\n\n오른쪽 **가상머신 VM (독립 게스트 커널)** 열은 하이퍼바이저(`KVM · QEMU + VT-x`)가 CPU의 `VMX Non-Root` 모드와 `EPT 2차원 페이지 테이블`을 통해 가상 하드웨어 자체를 제공합니다. VM 내부에는 완전히 독립된 **게스트 OS 커널**이 부팅되므로 호스트와 다른 OS(예: Windows나 구버전 Linux 커널)도 실행할 수 있고, 게스트 커널이 뚫리더라도 호스트 커널과 격리되는 강력한 하드웨어 보안 경계를 얻습니다. 그 대가로 게스트 커널 메모리 점유, 초 단위 부팅 시간, `VM Exit` 및 2단계 EPT 주소 변환 오버헤드가 발생합니다.\n\n- **내부 원리 드릴다운**: 컨테이너 열의 `컨테이너 런타임`, `OverlayFS`, `cgroup v2`를 더블클릭하면 컨테이너 커널 조합(`C3-08`)으로, VM 열의 `게스트 OS 커널`이나 `EPT`를 더블클릭하면 KVM/VT-x/EPT 동작 시퀀스(`DYN-15`)로 바로 이동합니다.\n- **레이어 비교 탭**: 상단 `LAY` 비교 탭에서 `베어메탈→OS`, `User/Kernel`, `디스크 레이아웃`, `컨테이너 vs VM`을 오가며 추상화 계층 전체를 비교할 수 있습니다.\n\n#### 핵심 구분\n\n**컨테이너와 VM을 가르는 절대적인 기준선은 '호스트 OS 커널 공유 여부'입니다.** 컨테이너 내부 프로세스가 `read()`나 `socket()` 시스템 콜을 부르면 결국 **호스트 Linux 커널**이 직접 처리합니다. 따라서 호스트 커널에 치명적 취약점이 있거나 잘못된 특권(`--privileged`)이 주어지면 컨테이너 경계를 넘어 호스트가 위협받을 수 있습니다.\n\n반면 가상머신은 하이퍼바이저가 하드웨어 수준(`VMX Root vs Non-Root`, `EPT`)에서 물리 메모리와 CPU 상태를 분리하므로 다중 테넌트 클라우드처럼 신뢰할 수 없는 코드를 격리해야 할 때 훨씬 두터운 방어선을 제공합니다(실무에서는 두 장점을 섞기 위해 VM 안에 컨테이너를 띄우거나 경량 마이크로VM을 활용하기도 합니다).",
+    "docsKeywords": "man 7 namespaces, man 7 cgroups, docs.kernel.org/virt/kvm/api.html, OverlayFS VM vs Container",
+    "refs": ["ostep", "man_namespaces", "man_cgroups", "kernel_kvm", "kernel_overlayfs"],
+    "related": ["C1-01", "C3-08", "DYN-15", "C2-07", "AUX-13", "LAY-01", "LAY-02"],
+    "faqs": [
+      [
+        "컨테이너 안에서 uname -r을 실행하면 왜 항상 호스트 머신과 동일한 커널 버전이 나오나요?",
+        "컨테이너는 별도의 게스트 OS 커널을 부팅하지 않고 호스트 Linux 커널을 직접 공유하는 격리된 프로세스이기 때문입니다. 따라서 컨테이너 안의 uname() 시스템 콜도 호스트 커널이 직접 응답하며, Linux 호스트 위에서 Windows 커널용 컨테이너를 그대로 띄울 수 없습니다.",
+        "find",
+        "LAY-06|l6-ctr-kern",
+        "컨테이너 커널 공유 보기"
+      ],
+      [
+        "컨테이너보다 VM이 보안 격리가 더 강하다고 말하는 구체적인 이유는 무엇인가요?",
+        "컨테이너는 모든 컨테이너가 동일한 호스트 커널의 수백 개 시스템 콜 표면을 공유하므로 커널 취약점 1건이 전체 호스트로 번질 위험이 있습니다. 반면 VM은 CPU 하드웨어(VT-x VMX 모드와 EPT 2차원 페이지 테이블)가 하이퍼바이저와 게스트 커널을 분리해 이중 장벽을 형성합니다.",
+        "go",
+        "DYN-15",
+        "VT-x·EPT 하드웨어 격리 보기"
+      ],
+      [
+        "그렇다면 실무에서는 왜 VM과 컨테이너를 굳이 하나만 고르지 않고 함께 쓰기도 하나요?",
+        "클라우드 멀티테넌시 환경에서는 VM으로 테넌트 간 하드웨어 보안 경계를 먼저 세운 뒤, 각 VM 내부에서 밀리초 기동과 일관된 이미지 배포가 강점인 컨테이너(OverlayFS·namespace·cgroup v2)로 마이크로서비스를 빠르게 배포하는 조합이 널리 쓰입니다.",
+        "go",
+        "C3-08",
+        "컨테이너 커널 조합 보기"
+      ]
+    ],
+    "check": {
+      "q": "전통 Linux 프로세스, Linux 컨테이너, 그리고 KVM 기반 가상머신(VM)의 커널 공유와 하드웨어 격리 차이로 가장 정확한 설명은 무엇인가요?",
+      "c": [
+        "컨테이너는 호스트 Linux 커널을 공유하면서 namespace·cgroup v2·OverlayFS·seccomp로 프로세스를 격리해 밀리초 만에 기동되고, VM은 하이퍼바이저(VT-x·EPT) 위에서 독립 게스트 OS 커널을 부팅해 강한 하드웨어 격리를 제공한다",
+        "컨테이너는 항상 독립 게스트 OS 커널과 별도 UEFI 펌웨어를 부팅해야 하므로 VM보다 기동 시간이 수십 초 더 길다",
+        "가상머신(VM)은 호스트 커널의 PID 네임스페이스만 분리해 실행하므로 호스트와 다른 OS 커널을 실행할 수 없다"
+      ],
+      "a": 0,
+      "why": "컨테이너는 호스트 커널을 공유해 별도 부팅 없이 밀리초 단위로 빠르게 실행되지만 커널 격리 수준에서는 단일 커널을 공유합니다. 반면 VM은 VT-x/EPT 하드웨어 가상화로 독립 게스트 커널을 격리 실행해 보안 경계가 두텁고 이기종 OS 실행도 가능하지만 부팅·메모리·VM Exit 오버헤드가 큽니다."
+    },
+    "columns": [
+      {
+        "id": "col-proc",
+        "title": "전통 Linux 프로세스",
+        "tone": "green",
+        "slots": [
+          {
+            "id": "l6-proc-app",
+            "label": "응용 바이너리 · 공유 라이브러리",
+            "sub": "호스트 루트(/) 공유 · 파일 충돌 위험",
+            "element": "app",
+            "tone": "green",
+            "explanation": "전통 프로세스는 호스트의 동일한 /usr, /etc, /lib 디렉터리를 함께 바라보므로 서로 다른 앱이 요구하는 라이브러리 버전이 충돌하거나 호스트 설정을 덮어쓰기 쉽습니다.",
+            "location": "호스트 User Space (단일 전역 / 파일시스템 공유)",
+            "contrast": "컨테이너가 OverlayFS와 pivot_root로 앱마다 독립된 루트 이미지를 제공하는 것과 달리 전통 프로세스는 호스트 루트를 공유합니다.",
+            "related": ["C1-01", "C3-06"]
+          },
+          {
+            "id": "l6-proc-dac",
+            "label": "DAC · Capabilities 권한 경계",
+            "sub": "UID/GID 기반 · 전역 PID·네트워크 노출",
+            "element": "dac_uid_gid",
+            "tone": "amber",
+            "explanation": "호스트 위 일반 프로세스는 DAC(UID·GID)와 Capabilities로 파일·특권 접근을 나누지만, 기본적으로 같은 호스트의 모든 PID 목록과 네트워크 포트·인터페이스를 공유합니다.",
+            "location": "호스트 전역 네임스페이스 (시야 격리 없음)",
+            "contrast": "namespace와 cgroup v2 격리가 없으면 한 프로세스의 폭주가 호스트 전체 CPU·RAM이나 포트 충돌로 이어질 수 있습니다.",
+            "related": ["C2-07", "C3-08"]
+          },
+          {
+            "id": "l6-proc-kern",
+            "label": "단일 호스트 커널 직접 공유",
+            "sub": "동일 시스템 콜 테이블 · VFS 직접 호출",
+            "element": "kernel",
+            "tone": "blue",
+            "explanation": "모든 프로세스가 동일한 호스트 Linux 커널의 시스템 콜 경계와 페이지 캐시, 네트워크 스택을 직접 공유하며 커널이 스케줄링과 가상 메모리를 중재합니다.",
+            "location": "호스트 Ring 0 OS 커널 직접 진입",
+            "contrast": "게스트 OS 커널을 별도로 두는 VM과 달리 호스트 커널 하나가 모든 프로세스의 시스템 콜을 즉시 처리합니다.",
+            "related": ["C2-01", "LAY-02"]
+          },
+          {
+            "id": "l6-proc-hw",
+            "label": "물리 하드웨어 (CPU · RAM)",
+            "sub": "마이크로초 기동 · 가상화 오버헤드 0%",
+            "element": "cpu",
+            "tone": "slate",
+            "explanation": "하이퍼바이저 트랩이나 EPT 2차 변환 없이 호스트 CPU 코어와 MMU 위에서 곧바로 실행되므로 기동 속도가 가장 빠르고 추가 CPU·메모리 오버헤드가 없습니다.",
+            "location": "물리 CPU 코어 · DRAM 직접 스케줄링",
+            "contrast": "최고 성능과 단순성을 제공하지만 의존성 패키징과 멀티테넌트 격리는 약합니다.",
+            "related": ["LAY-01", "LAY-03"]
+          }
+        ]
+      },
+      {
+        "id": "col-ctr",
+        "title": "Linux 컨테이너 (단일 커널 공유)",
+        "tone": "blue",
+        "slots": [
+          {
+            "id": "l6-ctr-fs",
+            "label": "격리 앱 + OverlayFS 루트 이미지",
+            "sub": "lower 이미지 + upper 쓰기 계층 병합",
+            "element": "overlayfs_union",
+            "tone": "green",
+            "explanation": "컨테이너 앱은 읽기 전용 이미지 계층(lowerdir)과 전용 쓰기 계층(upperdir)을 OverlayFS로 병합한 독립 루트 디렉터리를 받아 라이브러리 충돌 없이 실행됩니다.",
+            "location": "Mount NS 내부 OverlayFS + pivot_root 루트",
+            "contrast": "VM이 수 GB짜리 전체 디스크 이미지(qcow2)를 가상 블록으로 붙이는 반면, 컨테이너는 OverlayFS로 이미지 계층을 공유해 디스크를 크게 아낍니다.",
+            "related": ["C3-08", "C2-05"]
+          },
+          {
+            "id": "l6-ctr-iso",
+            "label": "namespace · cgroup v2 · seccomp",
+            "sub": "시야 격리 + 자원 상한 + syscall 필터",
+            "element": "container_runtime",
+            "tone": "purple",
+            "explanation": "컨테이너 런타임(runc)이 namespace로 PID·네트워크·마운트 시야를 자르고, cgroup v2로 CPU·메모리 상한을 걸며, seccomp-bpf와 Capabilities로 호출 가능 특권을 축소합니다.",
+            "location": "호스트 Linux 커널 격리 프리미티브 조합 계층",
+            "contrast": "커널 안에 '컨테이너'라는 단일 객체가 따로 존재하는 것이 아니라, 일반 프로세스에 여러 커널 격리 옵션을 겹쳐 씌운 결과입니다.",
+            "related": ["C3-08", "C2-07"]
+          },
+          {
+            "id": "l6-ctr-kern",
+            "label": "호스트 Linux 커널 공유",
+            "sub": "독립 게스트 커널 없음 · 단일 커널 표면",
+            "element": "kernel",
+            "tone": "blue",
+            "explanation": "컨테이너 내부 앱의 모든 시스템 콜은 여전히 호스트 Linux 커널이 받아 처리합니다. 별도 커널이 없기 때문에 빠르지만 호스트 커널 취약점이나 패닉 영향권을 공유합니다.",
+            "location": "호스트 Ring 0 Linux 커널 공유",
+            "contrast": "게스트 OS 커널을 완전 분리하는 VM보다 보안 경계는 얇고 호스트와 다른 커널(예: Windows)은 실행할 수 없습니다.",
+            "related": ["C3-08", "C2-07", "C2-01"]
+          },
+          {
+            "id": "l6-ctr-perf",
+            "label": "밀리초 기동 · 네이티브 성능",
+            "sub": "커널 부팅 생략 · 자원 제어 부하 극소",
+            "element": "cgroup_v2",
+            "tone": "slate",
+            "explanation": "펌웨어·부트로더·게스트 커널 초기화 없이 호스트에서 fork/clone 후 pivot_root만 거치므로 수십 밀리초 만에 기동하며 CPU·메모리 성능도 네이티브와 거의 같습니다.",
+            "location": "호스트 스케줄러 직접 실행 (/sys/fs/cgroup 계측)",
+            "contrast": "초 단위 부팅과 게스트 커널 RAM이 추가로 필요한 VM보다 집적도와 오토스케일링 속도가 훨씬 높습니다.",
+            "related": ["C3-08", "C3-02"]
+          }
+        ]
+      },
+      {
+        "id": "col-vm",
+        "title": "가상머신 VM (독립 게스트 커널)",
+        "tone": "amber",
+        "slots": [
+          {
+            "id": "l6-vm-app",
+            "label": "게스트 앱 · 독립 루트 디스크",
+            "sub": "가상 블록 이미지 · 완전 분리 사용자 공간",
+            "element": "app",
+            "tone": "green",
+            "explanation": "게스트 OS 위에서 실행되는 애플리케이션과 라이브러리, 파일시스템은 가상 블록 디스크 이미지 안에 완전히 캡슐화되어 호스트 파일시스템과 직접 닿지 않습니다.",
+            "location": "VM 내부 게스트 User Space (VMX Non-Root Ring 3)",
+            "contrast": "컨테이너가 호스트 VFS·페이지 캐시를 공유하는 것과 달리 VM 내부 파일 캐시와 디스크는 게스트 커널이 독자적으로 운영합니다.",
+            "related": ["DYN-15", "C1-01"]
+          },
+          {
+            "id": "l6-vm-kern",
+            "label": "독립 게스트 OS 커널",
+            "sub": "이기종 OS·독자 커널 버전 독립 부팅 가능",
+            "element": "guest_kernel",
+            "tone": "purple",
+            "explanation": "가상머신 내부에는 자체 부트로더로 부팅된 완전한 게스트 OS 커널(독립된 스케줄러·VFS·페이지 테이블·드라이버)이 존재하므로 게스트 커널 크래시가 호스트로 번지지 않습니다.",
+            "location": "VM 내부 VMX Non-Root Ring 0",
+            "contrast": "컨테이너는 호스트 커널을 공유해야 하지만 VM은 Linux 호스트 위에서도 다른 커널 버전이나 타 OS 커널을 자유롭게 구동합니다.",
+            "related": ["DYN-15", "C2-07"]
+          },
+          {
+            "id": "l6-vm-vmm",
+            "label": "하이퍼바이저 KVM · QEMU + VT-x",
+            "sub": "VMX Non-Root 분리 · 특권 시 VM Exit 트랩",
+            "element": "hypervisor_vmm",
+            "tone": "red",
+            "explanation": "CPU의 하드웨어 가상화 모드(VT-x·AMD-V)가 게스트와 호스트를 직교 분리하며, 게스트가 물리 I/O나 제어 레지스터를 건드릴 때만 VM Exit로 호스트 KVM/QEMU가 개입합니다.",
+            "location": "호스트 커널 KVM (VMX Root) + 사용자 공간 QEMU",
+            "contrast": "소프트웨어적 시스템 콜 필터링(seccomp)보다 훨씬 강력한 CPU 하드웨어 수준의 경계를 제공합니다.",
+            "related": ["DYN-15", "LAY-02"]
+          },
+          {
+            "id": "l6-vm-hw",
+            "label": "하드웨어 강격리 · 초 단위 부팅",
+            "sub": "EPT 2차원 주소 변환 · 게스트 커널 부팅 비용",
+            "element": "ept_npt",
+            "tone": "amber",
+            "explanation": "게스트 가상 주소(GVA)→게스트 물리 주소(GPA)→호스트 물리 주소(HPA)의 2차원 EPT 하드웨어 변환으로 물리 RAM을 강격리하며, 독립 OS 부팅과 게스트 커널 메모리 비용이 듭니다.",
+            "location": "CPU MMU EPT 하드웨어 · 호스트 물리 RAM 프레임",
+            "contrast": "컨테이너의 밀리초 기동·저오버헤드 대비 초기 부팅 시간(초 단위)과 VM Exit·2차원 TLB 미스 비용이 발생하지만 최고 수준의 격리를 얻습니다.",
+            "related": ["DYN-15", "C3-04"]
+          }
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "id": "r-l6-iso",
+        "fromSlot": "l6-proc-dac",
+        "toSlot": "l6-ctr-iso",
+        "label": "격리강화",
+        "kindCode": "O",
+        "text": "전통 프로세스의 UID/GID 중심 약한 격리에 namespace(시야)·cgroup v2(자원 상한)·seccomp(시스템 콜 필터)를 조합해 단일 호스트 커널 위에서도 독립된 컨테이너 환경을 구축합니다.",
+        "related": ["C3-08", "C2-07"]
+      },
+      {
+        "id": "r-l6-kern",
+        "fromSlot": "l6-ctr-kern",
+        "toSlot": "l6-vm-kern",
+        "label": "커널분리",
+        "kindCode": "F",
+        "text": "컨테이너는 호스트 Linux 커널을 공유해 커널 공격 표면과 버전이 묶이지만, VM은 독립된 게스트 OS 커널과 VT-x 하드웨어 경계를 두어 커널 계층 자체를 완전히 분리합니다.",
+        "related": ["DYN-15", "C2-07"]
+      },
+      {
+        "id": "r-l6-ovh",
+        "fromSlot": "l6-ctr-perf",
+        "toSlot": "l6-vm-hw",
+        "label": "오버헤드",
+        "kindCode": "L",
+        "text": "컨테이너는 별도 부팅 없이 밀리초 만에 네이티브 속도로 기동되지만, VM은 게스트 커널 부팅(초 단위), 상주 커널 메모리, VM Exit 및 2차원 EPT 주소 변환 오버헤드를 지불합니다.",
+        "related": ["DYN-15", "C3-08"]
+      }
+    ]
+  },
+  {
+    "id": "C3-08",
+    "part": "7. 가상화 · 컨테이너 격리 · 시스템 보안",
+    "typ": "graph",
+    "title": "Linux 컨테이너를 만드는 커널 기능 (namespace · cgroup v2 · OverlayFS)",
+    "scope": "컨테이너 커널 원리 (C3)",
+    "summary": "컨테이너는 커널 내부의 단일 객체가 아니라 컨테이너 런타임(runc)이 namespace(시야·UID 격리), cgroup v2(자원 제한·계측), OverlayFS·pivot_root(계층 파일시스템·루트 교체), Capabilities·seccomp-bpf(최소 권한·시스템 콜 필터)를 조합해 만든 일반 호스트 프로세스임을 해부합니다.",
+    "chapter": "도커나 OCI 컨테이너를 실행하면 마치 작은 가상 OS가 새로 뜬 것처럼 보이지만, 정작 Linux 커널 소스 코드 안에는 `struct container` 같은 단일 자료구조가 존재하지 않습니다. **컨테이너는 커널 내부의 단일 객체가 아니라, 네 가지 커널 격리 기능 묶음을 조합해 실행한 일반 프로세스**입니다.\n\n#### 동작과 관계\n\n왼쪽 **런타임 조합 · 자원 상한 (`cgroup v2`)**에서 `컨테이너 런타임`(`runc`/`crun`)이 오케스트레이터 역할을 합니다. 런타임은 먼저 프로세스를 `cgroup v2 (자원 제어 계층)`(`/sys/fs/cgroup/.../cgroup.procs`)에 편입시켜 `cpu.max`(CPU quota 스로틀링), `memory.max`(초과 시 컨테이너 내 OOM), `pids.max`, `io.max`로 이웃 워크로드 침범을 차단합니다.\n\n가운데 왼쪽 **시야 · 권한 ID 격리 (`namespace`)**에서는 `clone()`/`unshare()` 시스템 콜에 플래그를 넘겨 시야를 가립니다. `PID · Network 네임스페이스`는 컨테이너 안 첫 프로세스에게 `PID 1`을 부여하고 전용 `veth` 네트워크 인터페이스·포트·라우팅 테이블을 줍니다. 짝을 이루는 `Mount · User 네임스페이스`는 독립된 파일시스템 마운트 트리를 만들고, 컨테이너 내부 `UID 0(root)`을 호스트의 비특권 일반 UID(예: `100000`)로 매핑해 루트리스 격리를 가능하게 합니다.\n\n가운데 오른쪽 **계층 파일시스템 · 루트 교체**에서는 `OverlayFS (유니온 파일시스템)`가 읽기 전용 이미지 계층(`lowerdir`) 위에 컨테이너 전용 쓰기 계층(`upperdir`)을 겹쳐(`Copy-up` / `whiteout`) 하나의 `merged` 디렉터리로 통합합니다. 이어 `pivot_root 루트 전환`이 새 `Mount 네임스페이스`의 루트(`/`)를 `merged`로 갈아 끼우고 이전 호스트 루트를 즉시 언마운트(`umount`)해 경로 탈출을 막습니다.\n\n마지막 오른쪽 **최소 특권 · 시스템 콜 샌드박스**에서는 실제 앱을 `execve()`하기 직전에 `Linux Capabilities`에서 `CAP_SYS_ADMIN` 같은 위험한 특권을 제거하고 `seccomp-bpf` 필터를 설치해 300여 개 시스템 콜 중 허용된 호출만 남긴 뒤 컨테이너 프로세스를 시작합니다.\n\n- **4대 기둥 요약**: `namespace`(무엇이 보이나) + `cgroup v2`(얼마나 쓰나) + `OverlayFS/pivot_root`(어느 파일시스템을 보나) + `Capabilities/seccomp`(무엇을 할 수 있나)의 합작품입니다.\n- **연관 도식 드릴다운**: `Linux Capabilities`나 `seccomp-bpf`를 더블클릭하면 보안 다층 방어(`C2-07`)로, 상단 탐색에서 프로세스 vs 컨테이너 vs VM 비교(`LAY-06`)로 돌아갈 수 있습니다.\n\n#### 핵심 구분\n\n**`namespace`와 `cgroup v2`는 컨테이너 격리에서 완전히 직교하는 두 축입니다.** `namespace`만 분리하면 컨테이너 안 `free -h`나 `nproc`는 여전히 호스트 전체 RAM과 CPU 코어가 보이는 것처럼 착각할 수 있고, 반대로 `cgroup v2`를 안 걸면 격리된 컨테이너 하나가 호스트 메모리 100%를 다 써서 호스트 전체를 멈출 수 있습니다. 따라서 시야 격리(`namespace`)와 사용량 상한(`cgroup v2`)이 반드시 함께 동작해야 합니다.\n\n또한 **루트 파일시스템 격리에서 `chroot`와 `pivot_root`는 보안 강도가 다릅니다.** `chroot`는 프로세스의 루트 경로 포인터만 바꾸어 열린 디렉터리 FD 등으로 탈출할 수 있지만, `pivot_root`는 Mount 네임스페이스의 마운트 트리 루트 자체를 교체하고 구 호스트 루트를 완전히 언마운트하므로 컨테이너 런타임의 표준으로 쓰입니다.",
+    "docsKeywords": "man 7 namespaces, man 7 cgroups, man 1 unshare, docs.kernel.org/filesystems/overlayfs.html, pivot_root",
+    "refs": ["man_namespaces", "man_cgroups", "man_unshare", "kernel_overlayfs", "man_capabilities", "man_seccomp"],
+    "related": ["LAY-06", "C2-07", "DYN-15", "C3-01", "C3-06", "DYN-03", "AUX-10"],
+    "faqs": [
+      [
+        "컨테이너 안에서 top이나 free -h를 쳤을 때 호스트의 전체 코어 수나 전체 RAM 용량이 그대로 나오는 이유는 무엇인가요?",
+        "CPU·메모리 자원 상한은 cgroup v2가 강제하지만, /proc/cpuinfo와 /proc/meminfo는 여전히 호스트 커널의 procfs가 전역 하드웨어 통계를 보여 주기 때문입니다. (일부 런타임은 lxcfs 등으로 /proc 뷰를 cgroup 한도에 맞게 덮어쓰기도 합니다.)",
+        "find",
+        "C3-08|cgroup_v2",
+        "cgroup v2 보기"
+      ],
+      [
+        "여러 컨테이너가 같은 베이스 이미지를 공유할 때 OverlayFS에서 한 컨테이너가 /etc/hosts를 수정하면 다른 컨테이너도 바뀌나요?",
+        "아닙니다. 베이스 이미지는 읽기 전용 lowerdir로 공유되고, 컨테이너가 기존 파일을 수정하려는 순간 OverlayFS가 해당 파일만 컨테이너 전용 쓰기 계층인 upperdir로 복사해 변경(Copy-on-Write / Copy-up)합니다. 따라서 다른 컨테이너나 원본 이미지는 전혀 영향을 받지 않습니다.",
+        "find",
+        "C3-08|overlayfs_union",
+        "OverlayFS 보기"
+      ],
+      [
+        "컨테이너 런타임이 chroot 대신 pivot_root를 사용해 루트를 바꾸는 결정적 이유는 무엇인가요?",
+        "chroot()는 열린 디렉터리 디스크립터나 상대 경로 조합으로 탈출할 여지가 남지만, pivot_root()는 격리된 Mount 네임스페이스 안에서 마운트 루트 자체를 OverlayFS merged 디렉터리로 교체한 뒤 기존 호스트 루트를 즉시 umount하여 호스트 경로 접근을 원천 봉쇄합니다.",
+        "find",
+        "C3-08|pivot_root_fs",
+        "pivot_root 보기"
+      ]
+    ],
+    "check": {
+      "q": "Linux 커널 내부 관점에서 '컨테이너'의 본질과 4대 핵심 커널 기능의 역할 조합으로 가장 정확한 설명은 무엇인가요?",
+      "c": [
+        "커널 내부에 전용 struct container 하이퍼바이저 모듈이 탑재되어 게스트 OS 커널을 부팅시킨다",
+        "OverlayFS가 CPU 시간을 제한하고, cgroup v2가 PID 번호를 숨기며, namespace가 쓰기 계층을 병합한다",
+        "커널 내 단일 객체가 아니라 namespace(시야 격리) + cgroup v2(자원 제한) + OverlayFS/pivot_root(파일시스템 계층·루트 교체) + Capabilities/seccomp(최소 권한·syscall 필터)의 조합으로 실행된 일반 호스트 프로세스이다"
+      ],
+      "a": 2,
+      "why": "Linux 커널에는 컨테이너라는 단일 자료구조가 없습니다. 컨테이너 런타임이 일반 프로세스를 띄울 때 namespace로 시야를 분리하고, cgroup v2로 CPU·RAM 상한을 강제하며, OverlayFS와 pivot_root로 격리된 루트를 만들고, Capabilities와 seccomp-bpf로 권한을 좁혀 조합한 결과물입니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 2,
+      "colW": 340,
+      "rowH": 172,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-orch-res",
+        "label": "런타임 조합 · 자원 상한 (cgroup v2)",
+        "nodes": ["container_runtime", "cgroup_v2"],
+        "tone": "amber"
+      },
+      {
+        "id": "g-ns",
+        "label": "시야 · 권한 ID 격리 (namespace)",
+        "nodes": ["ns_pid_net", "ns_mnt_user"],
+        "tone": "green"
+      },
+      {
+        "id": "g-fs",
+        "label": "계층 파일시스템 · 루트 교체",
+        "nodes": ["overlayfs_union", "pivot_root_fs"],
+        "tone": "purple"
+      },
+      {
+        "id": "g-sec",
+        "label": "최소 특권 · 시스템 콜 샌드박스",
+        "nodes": ["linux_caps", "seccomp_bpf"],
+        "tone": "red"
+      }
+    ],
+    "nodes": [
+      { "id": "container_runtime", "col": 0, "row": 0, "tone": "blue" },
+      { "id": "cgroup_v2", "col": 0, "row": 1, "tone": "amber" },
+      { "id": "ns_pid_net", "col": 1, "row": 0, "tone": "green" },
+      { "id": "ns_mnt_user", "col": 1, "row": 1, "tone": "green" },
+      { "id": "overlayfs_union", "col": 2, "row": 0, "tone": "purple" },
+      { "id": "pivot_root_fs", "col": 2, "row": 1, "tone": "purple" },
+      { "id": "linux_caps", "col": 3, "row": 0, "tone": "slate" },
+      { "id": "seccomp_bpf", "col": 3, "row": 1, "tone": "red" }
+    ],
+    "edges": [
+      {
+        "source": "container_runtime",
+        "target": "cgroup_v2",
+        "label": "write cpu.max & memory.max",
+        "labelKo": "자원 상한 등록",
+        "kind": "자원 제한",
+        "kindCode": "S",
+        "explanation": "컨테이너 런타임이 /sys/fs/cgroup 하위 그룹에 PID를 등록하고 cpu.max, memory.max, pids.max 한도를 설정해 한 컨테이너의 자원 독점을 차단합니다."
+      },
+      {
+        "source": "container_runtime",
+        "target": "ns_pid_net",
+        "label": "clone(CLONE_NEWPID|NEWNET)",
+        "labelKo": "clone() 시야 분리",
+        "kind": "시야 격리",
+        "kindCode": "A",
+        "explanation": "런타임이 clone()이나 unshare()에 PID·Network 네임스페이스 플래그를 넘겨 컨테이너 내부에 독립된 PID 1 트리와 전용 veth 네트워크 스택을 만듭니다."
+      },
+      {
+        "source": "container_runtime",
+        "target": "ns_mnt_user",
+        "label": "CLONE_NEWNS | NEWUSER uid_map",
+        "labelKo": "마운트·UID 매핑",
+        "kind": "마운트·사용자 격리",
+        "kindCode": "A",
+        "explanation": "Mount 네임스페이스로 마운트 테이블을 분리하고 User 네임스페이스(uid_map)로 컨테이너 내부 UID 0을 호스트의 비특권 일반 UID로 매핑합니다."
+      },
+      {
+        "source": "ns_pid_net",
+        "target": "ns_mnt_user",
+        "label": "combined nsproxy isolation",
+        "labelKo": "시야 격리 짝 구성",
+        "kind": "네임스페이스 조합",
+        "kindCode": "O",
+        "explanation": "커널 task_struct의 nsproxy 포인터는 PID·Network·Mount·User·IPC·UTS 네임스페이스 참조를 묶어 컨테이너 프로세스만의 독립된 커널 뷰를 구성합니다."
+      },
+      {
+        "source": "ns_pid_net",
+        "target": "overlayfs_union",
+        "label": "mount merged rootfs in NS",
+        "labelKo": "전용 파일뷰 준비",
+        "kind": "경계 대조",
+        "kindCode": "L",
+        "explanation": "프로세스·네트워크 시야만 분리하면 호스트 파일이 그대로 노출되므로, Mount 네임스페이스 안에서 OverlayFS가 병합한 이미지 디렉터리를 루트로 삼습니다."
+      },
+      {
+        "source": "overlayfs_union",
+        "target": "pivot_root_fs",
+        "label": "lower+upper -> merged root",
+        "labelKo": "merged 루트 지정",
+        "kind": "루트 준비",
+        "kindCode": "D",
+        "explanation": "읽기 전용 이미지(lowerdir)와 컨테이너 쓰기 계층(upperdir)이 합쳐진 OverlayFS merged 디렉터리가 pivot_root로 전환할 새 루트 대상이 됩니다."
+      },
+      {
+        "source": "ns_mnt_user",
+        "target": "pivot_root_fs",
+        "label": "pivot_root(., old) & umount",
+        "labelKo": "마운트 루트 교체",
+        "kind": "탈출 차단",
+        "kindCode": "S",
+        "explanation": "격리된 Mount 네임스페이스 내부에서 pivot_root()로 /를 merged로 바꾸고 구 호스트 루트를 즉시 언마운트해 컨테이너가 호스트 파일트리에 접근 못 하게 막습니다."
+      },
+      {
+        "source": "overlayfs_union",
+        "target": "linux_caps",
+        "label": "drop bounding caps pre-exec",
+        "labelKo": "특권 드롭 후 실행",
+        "kind": "최소 권한 축소",
+        "kindCode": "F",
+        "explanation": "루트 파일시스템 전환을 마친 런타임은 실제 컨테이너 프로세스를 execve()하기 직전 CAP_SYS_ADMIN 등 위험한 Capabilities 비트를 대부분 제거합니다."
+      },
+      {
+        "source": "linux_caps",
+        "target": "seccomp_bpf",
+        "label": "caps + syscall allowlist",
+        "labelKo": "특권+syscall 잠금",
+        "kind": "이중 보안 잠금",
+        "kindCode": "F",
+        "explanation": "Capabilities로 특권 동작을 좁힌 뒤 seccomp-bpf 프로필(약 40여 개 위험 syscall 차단)을 씌워 호스트 공유 커널의 공격 표면을 최소화합니다."
+      },
+      {
+        "source": "pivot_root_fs",
+        "target": "seccomp_bpf",
+        "label": "block mount/ptrace escapes",
+        "labelKo": "호스트 탈출 차단",
+        "kind": "탈출 방어",
+        "kindCode": "O",
+        "explanation": "pivot_root가 호스트 경로 접근을 막는 동안 seccomp-bpf는 호스트 네임스페이스 재진입(setns·unshare)이나 커널 모듈 적재 같은 탈출 시스템 콜을 봉쇄합니다."
+      }
+    ]
+  },
+  {
+    "id": "DYN-15",
+    "part": "7. 가상화 · 컨테이너 격리 · 시스템 보안",
+    "typ": "sequence",
+    "title": "하드웨어 지원 가상화 트랩과 메모리 변환 (KVM · VT-x · EPT)",
+    "scope": "VM Exit · EPT · KVM/QEMU (8단계)",
+    "summary": "게스트 앱(Ring 3)의 시스템 콜을 게스트 커널(Non-Root Ring 0)이 자체 처리하고, CPU VT-x와 EPT가 GVA→GPA→HPA 2차원 메모리 변환을 하드웨어 가속하다가 특권·MMIO I/O 시 VM Exit 트랩을 일으켜 호스트 KVM(VMX Root)이 VMCS 사유를 판독하고 장치 에뮬레이션을 QEMU 유저 공간에 위임한 뒤 VM Entry로 재개하는 8단계 흐름을 추적합니다.",
+    "chapter": "초기 가상화 소프트웨어는 게스트 커널의 특권 명령을 일일이 소프트웨어로 해석(Binary Translation)하거나 섀도 페이지 테이블을 유지하느라 성능 손실이 막대했습니다. 현대 서버 가상화(Linux `KVM + QEMU`)는 CPU 하드웨어가 제공하는 **VT-x(VMX Root / Non-Root)**와 **EPT(2차원 페이지 테이블)**를 활용해, 일반 연산은 네이티브 속도로 돌리고 꼭 필요한 I/O·제어 순간에만 `VM Exit` 트랩을 일으킵니다.\n\n#### 동작과 관계\n\n1단계에서 **게스트 앱(Ring 3)**이 파일 읽기나 메모리 할당을 위해 `syscall`을 부르면, 호스트 하이퍼바이저 개입 없이 같은 VM 내부의 **게스트 커널(VMX Non-Root Ring 0)**이 직접 시스템 콜을 받아 처리합니다. 2단계에서 게스트 내부 메모리 접근과 문맥 전환 시에는 **CPU VT-x · EPT** 하드웨어 MMU가 게스트 CR3(`GVA → GPA`)와 호스트 EPT(`GPA → HPA`)를 **2차원 하드웨어 페이지 워크**로 자동 변환하므로 `VM Exit`가 전혀 발생하지 않습니다.\n\n하지만 3단계에서 게스트 커널이 가상 디스크·NIC 레지스터(MMIO/포트 I/O)에 쓰거나 `CPUID`·`HLT` 같은 하이퍼바이저 개입 대상 특권 명령을 만나면 CPU 하드웨어가 즉시 **`VM Exit` 트랩**을 일으킵니다. 4단계에서 CPU는 게스트의 모든 vCPU 레지스터와 중단 원인을 `VMCS(Virtual Machine Control Structure)`에 자동 저장하고 모드를 **VMX Root(호스트 Ring 0)**로 바꿔 **호스트 KVM (`/dev/kvm`)** 핸들러로 넘깁니다.\n\n5단계에서 KVM 커널 모듈이 `VMCS` Exit Reason을 판독합니다. EPT 페이지 폴트나 가상 APIC 타이머 같은 빠른 경로는 커널 안에서 즉시 처리하지만, 6단계처럼 가상 디스크·네트워크 장치(`virtio`) 에뮬레이션이나 호스트 파일·소켓 백엔드 I/O가 필요하면 KVM이 `ioctl(KVM_RUN)`을 반환해 **호스트 QEMU(유저 공간)** 스레드로 넘깁니다. 7단계에서 QEMU가 호스트 VFS·소켓으로 요청을 처리한 뒤 다시 `ioctl(KVM_RUN)`을 호출하면, 8단계에서 KVM이 결과를 `VMCS`에 반영하고 `VMRESUME(VM Entry)` 명령으로 CPU를 VMX Non-Root 모드로 되돌려 게스트 실행을 재개합니다.\n\n- **virtio · vhost 가속**: 매 I/O 패킷마다 QEMU 유저 공간까지 왕복하는 6~7단계 비용을 더 줄이기 위해 `virtio` 공유 링과 커널 내 `vhost-net`/`vhost-blk` 백엔드를 쓰면 호스트 커널 KVM에서 바로 I/O를 끝내기도 합니다.\n- **2차원 EPT와 HugePage**: EPT 환경에서 TLB 미스가 나면 게스트 4단계 × 호스트 4단계(최대 24회 메모리 참조)가 곱해지므로, 호스트와 게스트에서 2MB `Huge Pages`를 쓰면 변환 비용이 크게 줄어듭니다.\n\n#### 핵심 구분\n\n**일반 프로세스의 `syscall` 트랩과 가상머신의 `VM Exit`는 둘 다 CPU 모드 전환이지만 비용과 경계가 다릅니다.** `syscall`은 같은 OS 안에서 Ring 3 → Ring 0 전환(수백 나노초)이지만, `VM Exit`는 게스트 OS 전체의 CPU 상태(`VMCS`)를 보존하고 VMX Non-Root → Root 하이퍼바이저로 넘어갔다가 `VM Entry`로 되돌아오는 무거운 전환(수 마이크로초)입니다.\n\n따라서 고성능 가상화 설계의 핵심은 **게스트 내부 시스템 콜과 페이지 테이블 수정(EPT 가속)이 `VM Exit` 없이 VMX Non-Root 안에서 완결되도록** 하여 불필요한 하이퍼바이저 트랩 빈도를 최소화하는 데 있습니다.",
+    "docsKeywords": "docs.kernel.org/virt/kvm/api.html, Intel VT-x VMCS VMX Root, EPT NPT, QEMU KVM_RUN",
+    "refs": ["kernel_kvm", "ostep", "kernel_mm", "man_syscalls"],
+    "related": ["LAY-06", "C3-08", "C2-07", "AUX-13", "C3-04", "DYN-08", "LAY-02"],
+    "faqs": [
+      [
+        "게스트 OS 커널도 Ring 0에서 실행된다는데 어떻게 호스트 CPU나 메모리를 망가뜨리지 못하나요?",
+        "Intel VT-x와 AMD-V가 기존의 Ring 0~3 위에 VMX Root(호스트)와 VMX Non-Root(게스트)라는 직교 권한 차원을 추가했기 때문입니다. 게스트 커널은 Non-Root 모드의 Ring 0에서 동작해 게스트 앱과는 Ring 경계를 유지하면서도, 호스트 제어 레지스터 수정이나 물리 I/O 시에는 하드웨어가 강제로 VM Exit를 일으켜 KVM에 넘깁니다.",
+        "find",
+        "DYN-15|cpu_vtx",
+        "CPU VT-x · EPT 보기"
+      ],
+      [
+        "EPT(2차원 페이지 테이블)가 도입되기 전과 후는 무엇이 가장 크게 달라졌나요?",
+        "과거에는 하이퍼바이저가 소프트웨어 섀도 페이지 테이블을 직접 유지해야 해서 게스트 커널이 컨텍스트 스위치(CR3 변경)나 페이지 폴트를 처리할 때마다 비싼 VM Exit가 발생했습니다. EPT는 CPU MMU가 게스트 페이지 테이블(GVA→GPA)과 호스트 EPT(GPA→HPA)를 하드웨어로 연쇄 변환하므로 게스트 내부 메모리 연산에서 VM Exit가 사라졌습니다.",
+        "go",
+        "C3-04",
+        "4단계 페이지 테이블 보기"
+      ],
+      [
+        "KVM과 QEMU는 각각 어떤 역할을 맡아 하나의 가상머신을 구동하나요?",
+        "KVM은 Linux 커널 내부 모듈(/dev/kvm)로서 VT-x VM Entry/Exit 실행 루프와 EPT 메모리 가상화를 고속 처리하고 각 vCPU를 호스트 스케줄러 스레드로 돌립니다. 반면 QEMU는 사용자 공간 VMM 프로세스로서 가상 BIOS/UEFI, 가상 PCIe 장치와 디스크(qcow2)·네트워크 백엔드 I/O 에뮬레이션을 담당합니다.",
+        "find",
+        "DYN-15|host_qemu",
+        "호스트 QEMU 보기"
+      ]
+    ],
+    "check": {
+      "q": "KVM + QEMU + VT-x · EPT 환경에서 게스트 OS 커널이 일반 페이지 테이블(CR3)을 전환할 때는 VM Exit가 거의 나지 않다가, 가상 디스크·NIC의 MMIO 레지스터를 제어할 때 일어나는 전환 흐름으로 가장 정확한 것은 무엇인가요?",
+      "c": [
+        "게스트 앱이 직접 호스트 QEMU의 가상 주소를 호출해 EPT를 우회한다",
+        "CPU가 VMCS에 상태를 저장하고 VM Exit로 VMX Root 호스트 KVM에 진입한 뒤, 장치 에뮬레이션이 필요하면 QEMU 유저 공간으로 위임하고 완료 후 VM Entry로 게스트를 재개한다",
+        "게스트 커널이 호스트 Linux 커널의 Ring 0 인터럽트 테이블(IDT)을 덮어쓰고 직접 물리 디스크를 제어한다"
+      ],
+      "a": 1,
+      "why": "메모리 주소 변환(GVA→GPA→HPA)은 EPT 하드웨어가 VM Exit 없이 가속하지만, 가상 장치 MMIO·특권 명령을 만나면 CPU가 VMCS를 저장하며 VM Exit로 호스트 KVM(VMX Root)으로 전환합니다. 장치 에뮬레이션이 필요할 때 KVM은 KVM_RUN 반환으로 QEMU 유저 공간에 위임한 뒤 VMRESUME(VM Entry)으로 게스트를 재개합니다."
+    },
+    "participants": [
+      { "id": "g_app", "label": "게스트 앱 Ring 3", "element": "app", "tone": "green" },
+      { "id": "g_kern", "label": "게스트 커널 Non-Root", "element": "guest_kernel", "tone": "purple" },
+      { "id": "cpu_vtx", "label": "CPU VT-x · EPT", "element": "vmx_root_nonroot", "tone": "amber" },
+      { "id": "host_kvm", "label": "호스트 KVM (Root Ring 0)", "element": "kvm_module", "tone": "blue" },
+      { "id": "host_qemu", "label": "호스트 QEMU (유저 공간)", "element": "qemu_emul", "tone": "slate" }
+    ],
+    "steps": [
+      {
+        "from": 0,
+        "to": 1,
+        "label": "syscall inside VMX Non-Root",
+        "labelKo": "게스트 시스템 콜 진입",
+        "kind": "게스트 내부 트랩",
+        "kindCode": "A",
+        "state": "VMX Non-Root · 게스트 앱 syscall이 호스트 개입 없이 게스트 커널로 진입",
+        "explanation": "VMX Non-Root Ring 3에서 도는 게스트 앱이 시스템 콜을 호출하면 하이퍼바이저 VM Exit 없이 게스트 OS 내부의 게스트 커널(Non-Root Ring 0)이 직접 처리합니다."
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "label": "guest CR3 + EPT (GVA->GPA->HPA)",
+        "labelKo": "EPT 2차원 주소 변환",
+        "kind": "하드웨어 변환",
+        "kindCode": "D",
+        "state": "2D Page Walk · MMU가 GVA→GPA→HPA 변환을 VM Exit 없이 하드웨어 가속",
+        "explanation": "게스트 커널과 앱의 메모리 접근은 CPU MMU가 게스트 CR3(GVA→GPA)와 호스트 EPT 테이블(GPA→HPA)을 하드웨어로 직접 순회해 고속으로 처리합니다."
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "label": "privileged / MMIO I/O -> VM Exit",
+        "labelKo": "특권·I/O 시 VM Exit",
+        "kind": "가상화 트랩",
+        "kindCode": "F",
+        "state": "VM Exit 발동 · 가상 장치 MMIO/포트 I/O 또는 특권 명령 가로채기",
+        "explanation": "게스트 커널이 가상 디스크·NIC의 MMIO/I/O 포트 레지스터를 건드리거나 CPUID·HLT 등 가로채기 대상 특권 명령을 실행하면 CPU가 VM Exit를 발동합니다."
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "label": "save VMCS -> enter VMX Root KVM",
+        "labelKo": "VMCS 저장·KVM 전환",
+        "kind": "권한 계층 전환",
+        "kindCode": "F",
+        "state": "VMX Root 진입 · VMCS에 게스트 문맥 저장 후 호스트 KVM 핸들러 진입",
+        "explanation": "CPU가 게스트 vCPU 레지스터 문맥과 Exit 사유를 VMCS 구조체에 자동 저장한 뒤 모드를 VMX Root(호스트 Ring 0)로 전환해 /dev/kvm 모듈로 넘깁니다."
+      },
+      {
+        "from": 3,
+        "to": 3,
+        "label": "read VMCS exit reason & fast path",
+        "labelKo": "KVM Exit 사유 판독",
+        "kind": "트랩 원인 해석",
+        "kindCode": "O",
+        "state": "KVM 커널 처리 · VMCS 사유 판독 후 EPT 폴트·가상 APIC 등 즉시 처리",
+        "explanation": "호스트 KVM 커널 모듈이 VMCS에서 Exit 사유를 읽어 EPT 페이지 매핑 보충이나 가상 APIC 인터럽트 주입처럼 커널 내 해결 가능한 작업은 즉시 처리합니다."
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "label": "KVM_EXIT_MMIO/IO -> QEMU",
+        "labelKo": "장치 에뮬 QEMU 위임",
+        "kind": "유저 공간 위임",
+        "kindCode": "S",
+        "state": "QEMU VMM 복귀 · ioctl(KVM_RUN) 반환으로 가상 장치 에뮬레이션 요청",
+        "explanation": "가상 블록·네트워크 장치 에뮬레이션이나 호스트 파일·TAP 소켓 I/O가 필요하면 KVM이 KVM_RUN 시스템 콜을 빠져나와 호스트 QEMU 스레드에 처리를 넘깁니다."
+      },
+      {
+        "from": 4,
+        "to": 3,
+        "label": "virtio/host I/O done -> KVM_RUN",
+        "labelKo": "에뮬 처리·KVM 복귀",
+        "kind": "에뮬 완료 전달",
+        "kindCode": "D",
+        "state": "호스트 I/O 완료 · QEMU가 결과 반영 후 ioctl(KVM_RUN) 재호출",
+        "explanation": "호스트 QEMU가 호스트 커널을 통해 디스크 이미지나 소켓 입출력을 끝내고 결과를 가상 장치 버퍼에 채운 뒤 다시 ioctl(KVM_RUN)으로 KVM을 호출합니다."
+      },
+      {
+        "from": 3,
+        "to": 1,
+        "label": "VMRESUME (VM Entry) -> guest",
+        "labelKo": "VMCS 반영·VM Entry",
+        "kind": "게스트 재개",
+        "kindCode": "A",
+        "state": "VM Entry · VMCS에 결과 반영 후 VMX Non-Root 게스트 실행 복원",
+        "explanation": "KVM이 처리 결과를 VMCS 게스트 상태에 기록하고 VMRESUME(VM Entry) 명령을 실행하면 CPU가 VMX Non-Root 모드의 게스트 커널 실행을 이어갑니다."
+      }
+    ]
+  },
+  {
+    "id": "AUX-13",
+    "part": "7. 가상화 · 컨테이너 격리 · 시스템 보안",
+    "typ": "graph",
+    "title": "Meltdown · Spectre와 커널 페이지 테이블 격리(KPTI)",
+    "scope": "투기적 실행 · 부채널 · KPTI (AUX)",
+    "summary": "CPU 파이프라인 성능을 높이는 분기 예측기와 비순차 투기적 실행(Speculative Execution)이 실패 시 아키텍처 상태만 복구하고 L1 캐시 흔적을 남겨 Flush+Reload 캐시 부채널 공격(Meltdown · Spectre)을 낳는 원리와, 이를 막는 KPTI(이중 PGD + PCID 비용) 및 Retpoline·IBRS 완화 기법을 해부합니다.",
+    "chapter": "2018년 공개된 **Meltdown**과 **Spectre**는 운영체제 버그가 아니라 현대 고성능 CPU가 속도를 얻기 위해 도입한 비순차·투기적 실행(Speculative Execution) 설계 자체에서 비롯된 하드웨어 보안 취약점입니다. 이로 인해 OS 커널의 메모리 격리 모델까지 근본적으로 재설계되었습니다.\n\n#### 동작과 관계\n\n왼쪽 **투기적 실행 · 캐시 흔적** 영역에서 `CPU`는 파이프라인 정체를 피하려고 조건 분기나 메모리 권한 검사가 끝나기 전에 `투기적 실행(Speculative Exec)`으로 뒤따르는 명령을 미리 실행합니다. 이때 `분기 예측기(Branch Predictor)`가 `BTB`/`PHT` 이력을 바탕으로 조건문 방향이나 간접 점프 주소를 예측합니다. 만약 예측이 틀렸거나 권한 위반이었다면 CPU 리오더 버퍼가 레지스터·메모리 값(아키텍처 상태)은 깔끔히 되돌립니다(Rollback). 하지만 투기 실행 도중 읽어 들였던 데이터는 **`L1 캐시`의 캐시 라인(미세아키텍처 상태)에 흔적으로 남습니다.**\n\n가운데 **부채널 공격 · Spectre 완화** 영역에서는 공격자가 이 흔적을 **`캐시 부채널(Flush+Reload)`**로 측정합니다. 투기 구간에서 커널 비밀 바이트 `b`에 따라 `probe_array[b * 4096]`을 읽게 만든 뒤, 롤백 후 각 페이지를 다시 읽을 때 `L1 캐시` 적중(약 1ns) 대 RAM 미스(약 80ns) 시간 차이를 재어 비밀 값 `b`를 1바이트씩 훔쳐 봅니다. **Meltdown**은 User Mode(Ring 3) 코드가 커널 주소 공간이 페이지 테이블에 함께 매핑된 틈을 타 U/S 권한 검사 완료 전에 커널 메모리를 투기적으로 읽어 유출하는 취약점이고, **Spectre**는 정상 권한 경계 안팎에서 `분기 예측기`를 오도해 잘못된 경로를 투기 실행시키는 취약점입니다. Spectre v2 간접 분기 하이재킹을 막기 위해 커널·컴파일러는 간접 점프를 안전한 반환 스택 버퍼 루프로 대체하는 **`Retpoline · IBRS (Spectre 완화)`**와 `LFENCE` 장벽을 적용합니다.\n\n오른쪽 **Meltdown KPTI · TLB 비용** 영역에서는 `KPTI(커널 페이지 테이블 격리)`가 Meltdown을 근본 차단합니다. 기존에는 시스템 콜 때마다 `TLB`를 비우지 않으려고 프로세스 페이지 테이블 상단에 커널 영역을 모두 매핑해 둔 채 U/S 비트로만 막았습니다. **KPTI는 프로세스마다 User 모드용 PGD와 Kernel 모드용 PGD 두 벌을 분리**해, User Mode 실행 중에는 커널 매핑 자체를 지워(최소 트램폴린만 유지) 투기 실행이 커널 주소를 아예 변환조차 못 하게 만듭니다. 다만 `syscall`·`IRQ`마다 `CR3`를 교체할 때 `TLB` 무효화 손실이 따르므로 Intel CPU의 **`PCID`(Process-Context Identifier)** 기능으로 유저/커널 TLB 엔트리를 꼬리표로 구분해 성능 저하를 완화합니다.\n\n- **메모리·권한 계층 연결**: `CPU`나 `TLB`를 더블클릭하면 User/Kernel 경계(`LAY-02`)와 4단계 페이지 테이블(`C3-04`)로 이동할 수 있습니다.\n- **보안 경계 전체 지도**: 소프트웨어 보안 계층(DAC·Capabilities·seccomp·LSM)은 `C2-07`에서 함께 정리됩니다.\n\n#### 핵심 구분\n\n**Meltdown과 Spectre는 모두 캐시 부채널을 악용하지만, '공격 대상 경계'와 '해결 수단'이 다릅니다.** Meltdown은 CPU의 권한 검사 지연을 뚫고 **Ring 3 프로세스가 페이지 테이블에 매핑된 커널 메모리를 읽는 문제**이므로 유저·커널 페이지 테이블을 가르는 **KPTI**로 완전히 차단됩니다.\n\n반면 Spectre는 같은 프로세스나 커널 내부의 **`분기 예측기(BTB/PHT)`를 오도해 정상 권한 범위 안의 다른 분기·경계 밖 데이터를 투기 실행하게 만드는 문제**이므로 KPTI만으로는 막히지 않으며, `Retpoline`·`IBRS`/`IBPB`·`LFENCE` 같은 분기 투기 차단 기법과 하드웨어 마이크로코드 개선이 함께 필요합니다.",
+    "docsKeywords": "docs.kernel.org/admin-guide/hw-vuln/pti.html, Meltdown Spectre KPTI PCID Retpoline Flush+Reload",
+    "refs": ["kernel_kpti", "kernel_mm", "kernel_docs", "ostep"],
+    "related": ["LAY-02", "C3-04", "LAY-04", "LAY-03", "C2-07", "DYN-01", "DYN-08"],
+    "faqs": [
+      [
+        "투기적 실행이 틀리면 CPU가 레지스터를 모두 되돌린다는데 어떻게 비밀 정보가 새어 나가나요?",
+        "CPU 롤백은 프로그램이 관측 가능한 아키텍처 상태(레지스터 값과 실제 메모리 쓰기)만 원상 복구할 뿐, 투기 실행 중 L1/L3 캐시에 이미 올라온 캐시 라인 상태까지 지우지는 않기 때문입니다. 공격자는 Flush+Reload로 특정 배열 인덱스가 1ns 만에 읽히는지 80ns가 걸리는지 재어 비밀 값을 역추적합니다.",
+        "find",
+        "AUX-13|cache_side_channel",
+        "캐시 부채널 보기"
+      ],
+      [
+        "KPTI를 켜면 시스템 콜이 잦은 워크로드의 성능이 왜 떨어지며, PCID는 이를 어떻게 줄여 주나요?",
+        "KPTI는 User PGD와 Kernel PGD를 분리하므로 syscall/IRQ 진입과 복귀마다 CR3 레지스터를 바꿔야 합니다. 과거 CPU에서는 CR3를 쓸 때마다 TLB 전체가 플러시되어 미스가 급증했지만, PCID(프로세스 문맥 식별자)를 켜면 User(PCID N)와 Kernel(PCID M) TLB 항목을 동시에 보관해 플러시 없이 전환할 수 있습니다.",
+        "find",
+        "AUX-13|kpti_isolation",
+        "KPTI 격리 보기"
+      ],
+      [
+        "KPTI를 적용했는데도 왜 Spectre 방어를 위해 Retpoline이나 IBRS가 별도로 필요한가요?",
+        "KPTI는 User 공간에서 커널 주소 매핑을 제거해 Meltdown을 막을 뿐입니다. 반면 Spectre는 분기 예측기를 속여 같은 주소 공간 내 잘못된 분기로 투기 실행하게 하므로, 간접 분기 투기를 막는 Retpoline이나 CPU 하드웨어 장벽(IBRS/LFENCE)이 따로 필요합니다.",
+        "find",
+        "AUX-13|retpoline_mitig",
+        "Retpoline · IBRS 보기"
+      ]
+    ],
+    "check": {
+      "q": "투기적 실행 기반 하드웨어 취약점(Meltdown · Spectre)과 운영체제 커널의 완화 기법(KPTI · Retpoline)에 대한 설명으로 가장 정확한 것은 무엇인가요?",
+      "c": [
+        "KPTI는 User Mode 실행 시 커널 매핑을 페이지 테이블에서 제거해 Meltdown을 차단하며, PCID를 함께 써서 CR3 전환에 따른 TLB 플러시 비용을 줄인다",
+        "CPU가 투기적 실행을 취소할 때 L1·L3 캐시 라인도 완전히 0으로 지우므로 캐시 부채널 공격은 불가능하다",
+        "KPTI만 활성화하면 분기 예측기 오염을 이용한 모든 Spectre 간접 분기 공격까지 추가 조치 없이 완벽히 차단된다"
+      ],
+      "a": 0,
+      "why": "KPTI는 User Mode 페이지 테이블(PGD)에서 커널 영역을 분리해 Meltdown의 투기적 커널 읽기를 막으며, PCID로 TLB 보존을 돕습니다. 반면 분기 예측기 기반 Spectre는 KPTI만으로 막히지 않으므로 Retpoline·IBRS·LFENCE 같은 별도 완화 기법이 필요합니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 2,
+      "colW": 340,
+      "rowH": 172,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-spec-cpu",
+        "label": "투기적 실행 · 미세아키텍처 캐시 흔적",
+        "nodes": ["cpu", "branch_predictor", "l1_cache", "speculative_exec"],
+        "tone": "amber"
+      },
+      {
+        "id": "g-side-spectre",
+        "label": "부채널 추출 · Spectre 완화",
+        "nodes": ["cache_side_channel", "retpoline_mitig"],
+        "tone": "red"
+      },
+      {
+        "id": "g-kpti-tlb",
+        "label": "Meltdown KPTI · TLB 비용",
+        "nodes": ["kpti_isolation", "tlb_cache"],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      { "id": "cpu", "col": 0, "row": 0, "tone": "amber" },
+      { "id": "branch_predictor", "col": 0, "row": 1, "tone": "amber" },
+      { "id": "l1_cache", "col": 1, "row": 0, "tone": "blue" },
+      { "id": "speculative_exec", "col": 1, "row": 1, "tone": "purple" },
+      { "id": "cache_side_channel", "col": 2, "row": 0, "tone": "red" },
+      { "id": "retpoline_mitig", "col": 2, "row": 1, "tone": "green" },
+      { "id": "kpti_isolation", "col": 3, "row": 0, "tone": "green" },
+      { "id": "tlb_cache", "col": 3, "row": 1, "tone": "slate" }
+    ],
+    "edges": [
+      {
+        "source": "cpu",
+        "target": "speculative_exec",
+        "label": "out-of-order speculative run",
+        "labelKo": "비순차 투기 실행",
+        "kind": "파이프라인 가속",
+        "kindCode": "A",
+        "explanation": "CPU 비순차 실행 엔진은 권한 검사나 분기 판정이 끝나기 전에 파이프라인 유휴를 막으려고 후속 명령을 투기적으로 먼저 실행합니다."
+      },
+      {
+        "source": "branch_predictor",
+        "target": "speculative_exec",
+        "label": "BTB / PHT target prediction",
+        "labelKo": "예측 경로 선인출",
+        "kind": "실행 방향 유도",
+        "kindCode": "O",
+        "explanation": "분기 예측기가 과거 이력을 바탕으로 조건 분기와 간접 점프 목적지를 예측해 주면 투기적 실행 유닛이 해당 경로의 메모리 로드를 미리 수행합니다."
+      },
+      {
+        "source": "speculative_exec",
+        "target": "l1_cache",
+        "label": "rollback regs, keep cache line",
+        "labelKo": "L1 캐시 흔적 잔존",
+        "kind": "미세아키텍처 누출",
+        "kindCode": "F",
+        "explanation": "투기 실행이 권한 위반이나 오예측으로 폐기될 때 CPU는 레지스터 값은 되돌리지만, 실행 도중 L1 캐시에 적재된 캐시 라인은 그대로 남깁니다."
+      },
+      {
+        "source": "l1_cache",
+        "target": "cache_side_channel",
+        "label": "Flush+Reload timing (1ns vs 80ns)",
+        "labelKo": "부채널 시간 측정",
+        "kind": "타이밍 공격",
+        "kindCode": "F",
+        "explanation": "공격자가 미리 비워 둔 프로브 배열을 다시 읽을 때 1ns(L1 캐시 히트)와 80ns(RAM 미스) 시간 차이를 재면 투기 실행이 접근한 비밀 인덱스를 알 수 있습니다."
+      },
+      {
+        "source": "speculative_exec",
+        "target": "cache_side_channel",
+        "label": "Meltdown: Ring 3 reads kernel",
+        "labelKo": "Meltdown 커널 유출",
+        "kind": "권한 검사 경합",
+        "kindCode": "F",
+        "explanation": "Meltdown은 페이지 테이블에 커널이 함께 매핑된 환경에서 Ring 3 코드가 U/S 권한 차단 폴트가 은퇴하기 전에 커널 바이트를 투기적으로 읽어 유출합니다."
+      },
+      {
+        "source": "speculative_exec",
+        "target": "retpoline_mitig",
+        "label": "Spectre: poison indirect branch",
+        "labelKo": "Spectre 차단",
+        "kind": "분기 투기 완화",
+        "kindCode": "S",
+        "explanation": "Spectre 공격이 분기 예측기를 오염시켜 간접 분기를 탈취하려 할 때, Retpoline과 IBRS가 간접 호출을 무해한 RSB 루프로 돌려 투기 실행을 막습니다."
+      },
+      {
+        "source": "retpoline_mitig",
+        "target": "cache_side_channel",
+        "label": "block Spectre cache leak path",
+        "labelKo": "투기 누출 경로 차단",
+        "kind": "부채널 봉쇄",
+        "kindCode": "S",
+        "explanation": "Retpoline·IBRS·LFENCE 장벽을 적용하면 오도된 분기 예측을 따라 비밀 주소를 캐시에 올리는 투기 실행 자체를 차단해 부채널 누출을 막습니다."
+      },
+      {
+        "source": "cache_side_channel",
+        "target": "kpti_isolation",
+        "label": "strip kernel from User PGD",
+        "labelKo": "유저 PGD 분리",
+        "kind": "Meltdown 근본 방어",
+        "kindCode": "S",
+        "explanation": "KPTI는 User Mode 실행용 페이지 테이블(PGD)에서 커널 매핑을 제거하고 시스템 콜 트램폴린만 남겨 Meltdown의 투기적 커널 읽기를 원천 차단합니다."
+      },
+      {
+        "source": "kpti_isolation",
+        "target": "tlb_cache",
+        "label": "CR3 swap overhead & PCID",
+        "labelKo": "CR3 전환 · PCID 비용",
+        "kind": "성능 트레이드오프",
+        "kindCode": "O",
+        "explanation": "KPTI는 시스템 콜·IRQ마다 유저/커널 PGD(CR3)를 교체하므로 TLB 미스 비용이 늘어나며, CPU PCID 기능으로 유저·커널 TLB 엔트리를 공존시켜 완화합니다."
+      },
+      {
+        "source": "retpoline_mitig",
+        "target": "kpti_isolation",
+        "label": "Spectre BTB vs Meltdown PGD",
+        "labelKo": "Spectre vs Meltdown",
+        "kind": "방어 대상 대비",
+        "kindCode": "L",
+        "explanation": "KPTI는 유저↔커널 테이블 분리로 Meltdown을 방어하고, Retpoline·IBRS는 분기 예측기 오염을 통한 Spectre 공격 경로를 방어해 서로 역할을 보완합니다."
+      }
+    ]
+  }
+]

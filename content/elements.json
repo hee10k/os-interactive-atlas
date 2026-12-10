@@ -118,7 +118,9 @@
         "DYN-01",
         "C2-01",
         "C3-03",
-        "DYN-07"
+        "DYN-07",
+        "C2-07",
+        "AUX-11"
       ]
     },
     "kernel": {
@@ -136,7 +138,9 @@
         "C2-01",
         "LAY-01",
         "LAY-02",
-        "DYN-02"
+        "DYN-02",
+        "C2-07",
+        "LAY-06"
       ]
     },
     "bootloader": {
@@ -168,7 +172,9 @@
         "C1-01",
         "LAY-02",
         "LAY-03",
-        "DYN-02"
+        "DYN-02",
+        "LAY-06",
+        "AUX-13"
       ]
     },
     "ram": {
@@ -216,9 +222,13 @@
       "location": "PCIe / 온보드 네트워크 컨트롤러 (eth0 / enp* 인터페이스)",
       "contrast": "NIC는 물리 계층·링크 계층 프레임을 메모리로 옮기는 장치이고, TCP 연결 상태 관리와 소켓 추상화(epoll)는 커널 네트워크 스택이 담당합니다.",
       "related": [
+        "DYN-14",
+        "C2-06",
+        "AUX-12",
         "C1-01",
         "C2-01"
-      ]
+      ],
+      "drill": "DYN-14"
     },
     "trap": {
       "name": "CPU 트랩 게이트",
@@ -352,7 +362,9 @@
       "location": "CPU 각 물리 코어 내부 최전선",
       "contrast": "L1 캐시는 속도를 극대화하기 위해 명령어용과 데이터용으로 분리된 반면, L2와 L3 캐시는 둘을 함께 보관하는 통합 캐시 구조를 가집니다.",
       "related": [
-        "LAY-03"
+        "LAY-03",
+        "AUX-06",
+        "AUX-13"
       ]
     },
     "l2_cache": {
@@ -575,9 +587,16 @@
       "location": "Kernel Space (block/ · net/ · drivers/ · IRQ 핸들러)",
       "contrast": "장치 드라이버는 특정 하드웨어 모델의 레지스터 규격을 처리하고, 그 위 계층인 블록 레이어와 TCP/IP 스택은 장치에 독립적인 큐잉과 프로토콜을 담당합니다.",
       "related": [
+        "C2-06",
+        "DYN-13",
+        "AUX-11",
+        "C3-07",
+        "DYN-14",
+        "AUX-12",
         "C2-01",
         "C1-01"
-      ]
+      ],
+      "drill": "C2-06"
     },
     "state_new": {
       "name": "생성 (New)",
@@ -2065,7 +2084,8 @@
         "DYN-08",
         "LAY-03",
         "DYN-04",
-        "C2-01"
+        "C2-01",
+        "AUX-13"
       ],
       "drill": "C3-04"
     },
@@ -2533,7 +2553,8 @@
         "LAY-05",
         "DYN-12",
         "LAY-03",
-        "C1-01"
+        "C1-01",
+        "C2-06"
       ],
       "drill": "AUX-10"
     },
@@ -3027,10 +3048,13 @@
       "location": "PCIe BAR 물리 주소 ↔ 커널 ioremap() 가상 영역",
       "contrast": "일반 RAM 접근은 CPU 캐시를 거쳐 최적화되지만, MMIO 주소 접근은 캐시를 우회하고 명령 순서를 보존해야 장치 제어 신호가 누락되지 않습니다.",
       "related": [
+        "C2-06",
+        "DYN-13",
         "LAY-03",
         "C2-01",
         "DYN-01"
-      ]
+      ],
+      "drill": "C2-06"
     },
     "polling_io": {
       "name": "폴링 I/O (Busy-Wait)",
@@ -3042,10 +3066,13 @@
       "location": "커널 드라이버 제어 루프 (상태 레지스터 반복 조회)",
       "contrast": "폴링은 CPU가 능동적으로 완료 여부를 묻는 동기 대기 방식이고, 인터럽트는 CPU가 다른 작업을 수행하다가 장치의 비동기 신호를 받는 방식입니다.",
       "related": [
+        "C2-06",
+        "DYN-13",
         "C2-01",
         "LAY-02",
         "C3-03"
-      ]
+      ],
+      "drill": "C2-06"
     },
     "irq_controller": {
       "name": "인터럽트 컨트롤러 (APIC)",
@@ -3057,10 +3084,14 @@
       "location": "메인보드 칩셋(IO-APIC) · CPU 코어 내부(Local APIC)",
       "contrast": "주변장치가 인터럽트 전기 신호나 MSI-X 메시지를 발생시키는 주체라면, APIC는 여러 요청의 우선순위를 가려 지정된 코어의 IDT로 라우팅하는 중재자입니다.",
       "related": [
+        "C2-06",
+        "DYN-13",
+        "DYN-14",
         "LAY-02",
         "DYN-02",
         "C2-01"
-      ]
+      ],
+      "drill": "C2-06"
     },
     "top_half_isr": {
       "name": "Top Half (하드웨어 ISR)",
@@ -3072,10 +3103,14 @@
       "location": "Kernel Space (Hard IRQ 컨텍스트 · 수면 금지 구간)",
       "contrast": "Top Half는 인터럽트를 막은 채 즉각 실행되어 수 마이크로초 안에 끝나야 하지만, Bottom Half는 인터럽트를 다시 허용한 뒤 지연 처리합니다.",
       "related": [
+        "DYN-13",
+        "C2-06",
+        "DYN-14",
         "LAY-02",
         "DYN-04",
         "C2-01"
-      ]
+      ],
+      "drill": "DYN-13"
     },
     "bottom_half_softirq": {
       "name": "Bottom Half (SoftIRQ)",
@@ -3087,10 +3122,14 @@
       "location": "Kernel Space (SoftIRQ · ksoftirqd/<cpu> 커널 스레드)",
       "contrast": "SoftIRQ와 Tasklet은 원자적 실행이라 수면(mutex/메모리 할당 대기)이 금지되지만, Workqueue는 일반 커널 스레드 문맥으로 실행되어 수면이 가능합니다.",
       "related": [
+        "DYN-13",
+        "C2-06",
+        "DYN-14",
         "C2-01",
         "C3-02",
         "DYN-04"
-      ]
+      ],
+      "drill": "DYN-13"
     },
     "char_driver": {
       "name": "문자 장치 드라이버",
@@ -3102,10 +3141,12 @@
       "location": "Kernel Space (drivers/char/ · /dev/* 특수 파일 연결)",
       "contrast": "블록 드라이버는 페이지 캐시와 I/O 스케줄러를 거쳐 4KB 블록 단위로 임의 접근하지만, 문자 드라이버는 캐시 계층 없이 바이트 스트림으로 직접 통신합니다.",
       "related": [
+        "C2-06",
         "C2-05",
         "C3-06",
         "AUX-10"
-      ]
+      ],
+      "drill": "C2-06"
     },
     "net_driver": {
       "name": "네트워크 장치 드라이버",
@@ -3117,10 +3158,14 @@
       "location": "Kernel Space (drivers/net/ · net_device · RX/TX 링)",
       "contrast": "문자·블록 장치는 VFS 파일 경로(/dev/*)와 open/read 인터페이스를 따르지만, 네트워크 장치는 소켓(socket/bind/recv)과 패킷 링 버퍼 모델로 동작합니다.",
       "related": [
+        "DYN-14",
+        "C2-06",
+        "C3-07",
         "C1-01",
         "C2-01",
         "LAY-03"
-      ]
+      ],
+      "drill": "DYN-14"
     },
     "dma_controller": {
       "name": "DMA 엔진 · 디스크립터 링",
@@ -3132,10 +3177,16 @@
       "location": "PCIe 장치 내부 버스 마스터 · 커널 DMA 일관성 링 버퍼",
       "contrast": "CPU가 PIO/MMIO로 데이터 워드를 하나씩 복사하면 코어가 묶이지만, DMA 엔진은 커널이 링에 주소만 적어 주면 장치와 RAM이 직접 블록을 교환합니다.",
       "related": [
+        "DYN-13",
+        "C2-06",
+        "AUX-11",
+        "DYN-14",
+        "AUX-12",
         "LAY-03",
         "C2-05",
         "DYN-12"
-      ]
+      ],
+      "drill": "DYN-13"
     },
     "io_blocking": {
       "name": "Blocking I/O (동기 차단)",
@@ -3147,10 +3198,14 @@
       "location": "사용자 스레드 시스템 콜 ↔ 커널 대기 큐(Wait Queue)",
       "contrast": "Blocking I/O는 구현이 단순하지만 연결당 스레드 비용(스택·문맥 전환)이 크고, Non-blocking이나 epoll은 적은 스레드로 다수 연결을 감당합니다.",
       "related": [
+        "AUX-11",
+        "C2-06",
+        "C3-07",
         "C2-02",
         "DYN-01",
         "AUX-01"
-      ]
+      ],
+      "drill": "AUX-11"
     },
     "io_nonblocking": {
       "name": "Non-blocking I/O (비차단)",
@@ -3162,10 +3217,14 @@
       "location": "fcntl/socket O_NONBLOCK 플래그 · 즉시 반환 경로",
       "contrast": "단순 Non-blocking 폴링 루프는 준비 안 된 FD까지 매번 시스템 콜로 찔러 CPU를 낭비하지만, epoll과 결합하면 준비된 소켓만 골라 읽습니다.",
       "related": [
+        "AUX-11",
+        "C3-07",
+        "C2-06",
         "DYN-01",
         "C3-06",
         "AUX-01"
-      ]
+      ],
+      "drill": "AUX-11"
     },
     "io_select_poll": {
       "name": "select · poll 다중화",
@@ -3177,10 +3236,14 @@
       "location": "User ↔ Kernel 경계 (매 호출 전체 FD 배열 복사·순회)",
       "contrast": "select·poll은 감시 대상을 커널에 기억시키지 못해 매번 전체 목록을 복사하고 O(N) 검사하지만, epoll은 커널에 한 번 등록한 뒤 준비된 FD만 O(1)로 받습니다.",
       "related": [
+        "AUX-11",
+        "C3-07",
+        "C2-06",
         "DYN-01",
         "C3-06",
         "C2-01"
-      ]
+      ],
+      "drill": "AUX-11"
     },
     "io_epoll": {
       "name": "epoll (이벤트 기반 다중화)",
@@ -3192,10 +3255,15 @@
       "location": "Kernel Space (eventpoll 구조체 · 레드-블랙 트리·준비 리스트)",
       "contrast": "select·poll이 매번 전체 FD를 순회해 O(N) 비용이 드는 반면, epoll은 커널 콜백으로 활성 이벤트만 수집해 전체 연결 수와 무관하게 확장됩니다.",
       "related": [
+        "C3-07",
+        "AUX-11",
+        "DYN-14",
+        "C2-06",
         "C2-01",
         "C3-06",
         "DYN-01"
-      ]
+      ],
+      "drill": "C3-07"
     },
     "io_uring_ring": {
       "name": "io_uring (비동기 공유 링)",
@@ -3207,10 +3275,14 @@
       "location": "User ↔ Kernel mmap 공유 메모리 (SQ · CQ 링 버퍼)",
       "contrast": "epoll은 준비 여부만 알려 주고 실제 읽고 쓰는 시스템 콜을 앱이 다시 호출해야 하지만, io_uring은 I/O 실행 요청 자체를 큐에 넣어 비동기로 완료 받습니다.",
       "related": [
+        "AUX-11",
+        "C2-06",
+        "AUX-12",
         "DYN-09",
         "LAY-04",
         "DYN-01"
-      ]
+      ],
+      "drill": "AUX-11"
     },
     "epoll_rbtree": {
       "name": "epoll 레드-블랙 트리 (rbr)",
@@ -3222,10 +3294,14 @@
       "location": "Kernel Space (struct eventpoll->rbr)",
       "contrast": "레드-블랙 트리는 감시 중인 모든 FD를 저장·탐색하는 등록 저장소이고, 준비 리스트(rdllist)는 그중 지금 당장 읽고 쓸 수 있는 FD만 담는 결과 큐입니다.",
       "related": [
+        "C3-07",
+        "AUX-11",
+        "DYN-14",
         "C3-02",
         "C3-06",
         "C2-01"
-      ]
+      ],
+      "drill": "C3-07"
     },
     "epoll_rdllist": {
       "name": "epoll 준비 리스트 (rdllist)",
@@ -3237,10 +3313,14 @@
       "location": "Kernel Space (struct eventpoll->rdllist)",
       "contrast": "rbr 트리는 등록된 전체 감시 대상 N개를 보관하지만, rdllist는 그 가운데 실제로 I/O가 준비된 활성 소켓 K개만 모아 전달합니다.",
       "related": [
+        "C3-07",
+        "DYN-14",
+        "AUX-11",
         "C3-06",
         "C2-02",
         "DYN-01"
-      ]
+      ],
+      "drill": "C3-07"
     },
     "epoll_lt_et": {
       "name": "Level vs Edge Triggered",
@@ -3252,10 +3332,14 @@
       "location": "Kernel epoll 이벤트 전달 정책 (ep_send_events)",
       "contrast": "LT는 덜 읽고 남겨도 다시 알려 주지만 반복 통지 비용이 생기고, ET는 불필요한 중복 통지를 줄이는 대신 끝까지 비우지 않으면 영원히 대기할 수 있습니다.",
       "related": [
+        "C3-07",
+        "DYN-14",
+        "AUX-11",
         "DYN-01",
         "C3-06",
         "C2-01"
-      ]
+      ],
+      "drill": "C3-07"
     },
     "socket_skbuff": {
       "name": "sk_buff (소켓 버퍼)",
@@ -3267,10 +3351,15 @@
       "location": "Kernel Space (Slab 캐시 할당 · net/core/skbuff.c)",
       "contrast": "사용자 공간 바이트 버퍼는 크기 변경 시 재할당과 복사가 필요하지만, sk_buff는 앞뒤 여유 포인터(head/data/tail/end)만 이동해 계층 간 복사를 피합니다.",
       "related": [
+        "DYN-14",
+        "C3-07",
+        "AUX-12",
+        "C2-06",
         "C3-05",
         "C2-01",
         "LAY-03"
-      ]
+      ],
+      "drill": "DYN-14"
     },
     "sock_recv_q": {
       "name": "소켓 수신 큐 (Recv-Q)",
@@ -3282,10 +3371,14 @@
       "location": "Kernel Space (struct sock->sk_receive_queue / accept_queue)",
       "contrast": "ESTABLISHED 소켓의 Recv-Q 증가는 앱 읽기 처리 속도 저하를 뜻하고, LISTEN 소켓의 Recv-Q 포화는 accept() 수거 지연이나 백로그 부족을 뜻합니다.",
       "related": [
+        "C3-07",
+        "DYN-14",
+        "AUX-11",
         "C3-06",
         "DYN-01",
         "C2-01"
-      ]
+      ],
+      "drill": "C3-07"
     },
     "sock_backlog": {
       "name": "LISTEN 백로그 · SYN 큐",
@@ -3297,10 +3390,14 @@
       "location": "Kernel Space (listen 소켓 · net.core.somaxconn 제어)",
       "contrast": "SYN 큐는 아직 3-way 핸드셰이크가 끝나지 않은 요청을 보관하고, Accept 큐(LISTEN Recv-Q)는 핸드셰이크가 끝나 앱의 accept()만 기다리는 연결을 보관합니다.",
       "related": [
+        "C3-07",
+        "DYN-14",
+        "C2-06",
         "C2-01",
         "DYN-01",
         "C3-06"
-      ]
+      ],
+      "drill": "C3-07"
     },
     "napi_poll": {
       "name": "NAPI 폴링 (IRQ 완화)",
@@ -3312,10 +3409,14 @@
       "location": "Kernel Space (NIC 드라이버 napi_poll · NET_RX_SOFTIRQ)",
       "contrast": "저부하에서는 인터럽트로 즉시 깨어나 지연을 줄이고, 고부하에서는 폴링 모드로 자동 전환해 인터럽트 문맥 전환 비용을 상쇄하는 하이브리드 기법입니다.",
       "related": [
+        "DYN-14",
+        "C2-06",
+        "DYN-13",
         "C2-01",
         "C3-02",
         "LAY-02"
-      ]
+      ],
+      "drill": "DYN-14"
     },
     "tcp_ip_stack": {
       "name": "커널 TCP/IP 프로토콜 스택",
@@ -3327,10 +3428,14 @@
       "location": "Kernel Space (net/ipv4/ · SoftIRQ 처리 경로)",
       "contrast": "NIC와 드라이버는 1홉 물리 프레임의 DMA 입출력만 담당하지만, 종단 간 포트 식별과 신뢰성 있는 바이트 스트림 보장은 커널 TCP/IP 스택의 역할입니다.",
       "related": [
+        "DYN-14",
+        "C3-07",
+        "C2-06",
         "C1-01",
         "C2-01",
         "DYN-01"
-      ]
+      ],
+      "drill": "DYN-14"
     },
     "read_write_copy": {
       "name": "일반 read/write (4회 전환·복사)",
@@ -3342,10 +3447,13 @@
       "location": "디스크 → 페이지 캐시 ↔ 유저 버퍼 → 소켓 버퍼 → NIC",
       "contrast": "앱이 파일 내용을 암호화·가공해야 하면 사용자 공간 복사가 필요하지만, 단순 파일 중계에는 사용자 공간 왕복이 순수한 CPU·메모리 대역폭 낭비가 됩니다.",
       "related": [
+        "AUX-12",
+        "C2-06",
         "DYN-01",
         "DYN-11",
         "C3-06"
-      ]
+      ],
+      "drill": "AUX-12"
     },
     "sendfile_zerocopy": {
       "name": "sendfile Zero-Copy 전송",
@@ -3357,10 +3465,14 @@
       "location": "Kernel Space (페이지 캐시 → 소켓 버퍼/NIC DMA 직결)",
       "contrast": "일반 read+write는 데이터를 사용자 공간으로 왕복 복사하지만, sendfile은 커널 내부에 머문 채 DMA로 바로 내보내 CPU 사용률과 캐시 오염을 크게 줄입니다.",
       "related": [
+        "AUX-12",
+        "C2-06",
+        "DYN-14",
         "DYN-01",
         "DYN-11",
         "LAY-03"
-      ]
+      ],
+      "drill": "AUX-12"
     },
     "sg_dma": {
       "name": "Scatter-Gather DMA",
@@ -3372,10 +3484,14 @@
       "location": "PCIe NIC/NVMe DMA 엔진 ↔ skb_frag_t 분산 페이지",
       "contrast": "단순 단일 버퍼 DMA는 물리적으로 연속된 버퍼로 미리 복사해야 하지만, Scatter-Gather DMA는 비연속 페이지들을 하드웨어가 직접 이어 붙여 완전한 Zero-Copy를 달성합니다.",
       "related": [
+        "AUX-12",
+        "DYN-13",
+        "C2-06",
         "LAY-03",
         "C3-04",
         "DYN-11"
-      ]
+      ],
+      "drill": "AUX-12"
     },
     "dac_uid_gid": {
       "name": "DAC (UID · GID · 모드 비트)",
@@ -3387,10 +3503,14 @@
       "location": "Kernel Space (task_struct->cred · inode->i_uid/i_mode)",
       "contrast": "DAC는 자원 소유자가 chmod로 권한을 임의로 부여하는 기본 모델인 반면, MAC(LSM)은 관리자·커널이 전역 정책으로 root 권한조차 강제 제한합니다.",
       "related": [
+        "C2-07",
+        "LAY-06",
+        "C3-08",
         "C3-01",
         "C3-06",
         "LAY-02"
-      ]
+      ],
+      "drill": "C2-07"
     },
     "suid_risk": {
       "name": "SUID · 전권 root 위험",
@@ -3402,10 +3522,13 @@
       "location": "ELF 실행 시 VFS inode S_ISUID 비트 → cred->euid 전환",
       "contrast": "SUID는 필요한 기능 하나 때문에 전지전능한 root 권한 전체를 넘겨주지만, Linux Capabilities는 네트워크 바인딩 같은 특정 특권만 잘라 부여합니다.",
       "related": [
+        "C2-07",
+        "C3-08",
         "DYN-03",
         "C3-06",
         "LAY-02"
-      ]
+      ],
+      "drill": "C2-07"
     },
     "linux_caps": {
       "name": "Linux Capabilities",
@@ -3417,10 +3540,14 @@
       "location": "Kernel cred 구조체(cap_effective 등) · 파일 xattr",
       "contrast": "전통적 UID 0 검사가 '전부 아니면 전무'의 이분법이라면, Capabilities는 필요한 커널 특권만 정밀하게 허용하고 나머지는 박탈합니다.",
       "related": [
+        "C2-07",
+        "C3-08",
+        "LAY-06",
         "C3-01",
         "LAY-02",
         "DYN-01"
-      ]
+      ],
+      "drill": "C2-07"
     },
     "seccomp_bpf": {
       "name": "seccomp-bpf (시스템 콜 필터)",
@@ -3432,10 +3559,14 @@
       "location": "Kernel Space (syscall 진입 직후 secure_computing 훅)",
       "contrast": "Capabilities가 특권 작업의 권한을 제한한다면, seccomp-bpf는 아예 호출 가능한 시스템 콜 종류와 인자 자체를 차단해 커널 취약점 공격 표면을 줄입니다.",
       "related": [
+        "C2-07",
+        "C3-08",
+        "LAY-06",
         "DYN-01",
         "LAY-02",
         "C3-01"
-      ]
+      ],
+      "drill": "C2-07"
     },
     "lsm_mac": {
       "name": "LSM · MAC (AppArmor·SELinux)",
@@ -3447,10 +3578,13 @@
       "location": "Kernel Space (security/ · VFS·소켓·태스크 보안 훅)",
       "contrast": "DAC는 파일 소유자가 권한을 바꾸면 우회될 수 있지만, LSM 기반 MAC은 커널 전역 정책 파일에 명시되지 않은 행위를 UID 0에게도 허용하지 않습니다.",
       "related": [
+        "C2-07",
+        "C3-08",
         "C3-06",
         "DYN-01",
         "C2-01"
-      ]
+      ],
+      "drill": "C2-07"
     },
     "container_runtime": {
       "name": "컨테이너 런타임",
@@ -3462,10 +3596,14 @@
       "location": "User Space (runc/crun → clone·cgroup·pivot_root 호출)",
       "contrast": "하이퍼바이저는 하드웨어를 가상화해 별도 게스트 커널을 부팅하지만, 컨테이너 런타임은 호스트 커널 하나를 공유하면서 커널 격리 기능만으로 프로세스를 분리합니다.",
       "related": [
+        "C3-08",
+        "LAY-06",
+        "C2-07",
         "C2-01",
         "DYN-03",
         "AUX-10"
-      ]
+      ],
+      "drill": "C3-08"
     },
     "hypervisor_vmm": {
       "name": "하이퍼바이저 (VMM)",
@@ -3477,10 +3615,14 @@
       "location": "호스트 커널(Type 2/KVM) 또는 베어메탈 최하단(Type 1)",
       "contrast": "OS 커널이 여러 프로세스에 가상 주소 공간과 시스템 콜을 제공한다면, 하이퍼바이저는 여러 게스트 OS 커널 자체에게 가상 하드웨어(VMX Non-Root)를 제공합니다.",
       "related": [
+        "LAY-06",
+        "DYN-15",
+        "C3-08",
         "LAY-01",
         "LAY-02",
         "C1-01"
-      ]
+      ],
+      "drill": "LAY-06"
     },
     "guest_kernel": {
       "name": "게스트 OS 커널",
@@ -3492,10 +3634,14 @@
       "location": "가상머신 내부 (VMX Non-Root Ring 0 · vCPU 위 실행)",
       "contrast": "컨테이너 내부 프로세스는 호스트 커널을 직접 호출해 가볍지만 커널 취약점 격리가 약하고, VM은 게스트 커널이 분리되어 보안 경계가 훨씬 두텁습니다.",
       "related": [
+        "DYN-15",
+        "LAY-06",
+        "C3-08",
         "C1-01",
         "LAY-02",
         "DYN-02"
-      ]
+      ],
+      "drill": "DYN-15"
     },
     "ns_pid_net": {
       "name": "PID · Network 네임스페이스",
@@ -3507,10 +3653,14 @@
       "location": "Kernel Space (task_struct->nsproxy · pid_ns · net_ns)",
       "contrast": "네임스페이스는 '무엇이 보이고 접근 가능한지(시야)'를 격리하고, cgroup은 '자원을 얼마나 쓸 수 있는지(할당량)'를 제한합니다.",
       "related": [
+        "C3-08",
+        "LAY-06",
+        "C2-07",
         "C3-01",
         "DYN-03",
         "AUX-10"
-      ]
+      ],
+      "drill": "C3-08"
     },
     "ns_mnt_user": {
       "name": "Mount · User 네임스페이스",
@@ -3522,10 +3672,14 @@
       "location": "Kernel Space (mnt_namespace · user_namespace uid_map)",
       "contrast": "Mount 네임스페이스는 파일 트리 시야를 분리하고, User 네임스페이스는 특권 ID 체계를 분리해 컨테이너 탈출 시 호스트 root 권한 획득을 차단합니다.",
       "related": [
+        "C3-08",
+        "LAY-06",
+        "C2-07",
         "C3-06",
         "C3-01",
         "DYN-03"
-      ]
+      ],
+      "drill": "C3-08"
     },
     "cgroup_v2": {
       "name": "cgroup v2 (자원 제어 계층)",
@@ -3537,10 +3691,13 @@
       "location": "Kernel Space (/sys/fs/cgroup · sysfs 가상 파일시스템)",
       "contrast": "네임스페이스가 프로세스의 격리 울타리라면, cgroup v2는 한 컨테이너가 CPU나 메모리를 독점해 이웃 프로세스를 굶기지 못하도록 막는 자원 계량기입니다.",
       "related": [
+        "C3-08",
+        "LAY-06",
         "AUX-10",
         "DYN-10",
         "C3-02"
-      ]
+      ],
+      "drill": "C3-08"
     },
     "overlayfs_union": {
       "name": "OverlayFS (유니온 파일시스템)",
@@ -3552,10 +3709,13 @@
       "location": "Kernel Space (fs/overlayfs/ · lower/upper/work/merged)",
       "contrast": "일반 ext4는 단일 디스크 파티션의 블록을 직접 갱신하지만, OverlayFS는 기존 VFS 디렉터리 계층을 겹쳐 쓰기 변경분만 상단 계층에 분리 저장합니다.",
       "related": [
+        "C3-08",
+        "LAY-06",
         "C2-05",
         "C3-06",
         "AUX-10"
-      ]
+      ],
+      "drill": "C3-08"
     },
     "pivot_root_fs": {
       "name": "pivot_root 루트 전환",
@@ -3567,10 +3727,13 @@
       "location": "Kernel VFS 마운트 트리 (Mount 네임스페이스 내부)",
       "contrast": "chroot는 프로세스의 현재 루트 디렉터리 포인터만 변경해 탈출 위험이 남지만, pivot_root는 마운트 트리 자체를 교체하고 구 루트를 언마운트해 완전히 격리합니다.",
       "related": [
+        "C3-08",
+        "LAY-06",
         "C3-06",
         "DYN-02",
         "C2-05"
-      ]
+      ],
+      "drill": "C3-08"
     },
     "vmx_root_nonroot": {
       "name": "VMX Root · Non-Root 모드",
@@ -3582,10 +3745,13 @@
       "location": "CPU 하드웨어 가상화 모드 (Intel VT-x · AMD-V)",
       "contrast": "일반 Ring 3↔0 전환은 사용자 앱과 단일 OS 커널 사이의 경계이지만, VMX Non-Root↔Root 전환은 게스트 VM과 호스트 하이퍼바이저 사이의 경계입니다.",
       "related": [
+        "DYN-15",
+        "LAY-06",
         "LAY-02",
         "C1-01",
         "DYN-01"
-      ]
+      ],
+      "drill": "DYN-15"
     },
     "vm_exit_entry": {
       "name": "VM Exit · VM Entry 전환",
@@ -3597,10 +3763,13 @@
       "location": "CPU VMCS 제어 구조체 · KVM vcpu 실행 루프",
       "contrast": "시스템 콜 트랩은 앱이 OS 커널을 부르는 수백 나노초 전환이지만, VM Exit는 전체 vCPU VMCS 문맥을 저장·복원해야 하므로 비용이 훨씬 크며 횟수를 줄여야 합니다.",
       "related": [
+        "DYN-15",
+        "LAY-06",
         "LAY-02",
         "DYN-01",
         "DYN-04"
-      ]
+      ],
+      "drill": "DYN-15"
     },
     "kvm_module": {
       "name": "KVM 커널 모듈 (/dev/kvm)",
@@ -3612,10 +3781,13 @@
       "location": "Kernel Space (arch/x86/kvm/ · /dev/kvm 문자 장치)",
       "contrast": "QEMU를 단독 에뮬레이터(TCG)로 쓰면 명령을 소프트웨어로 번역해 느리지만, KVM과 결합하면 일반 게스트 명령은 호스트 CPU에서 네이티브 속도로 직접 실행됩니다.",
       "related": [
+        "DYN-15",
+        "LAY-06",
         "C2-01",
         "C3-02",
         "C2-04"
-      ]
+      ],
+      "drill": "DYN-15"
     },
     "qemu_emul": {
       "name": "QEMU (사용자 공간 VMM)",
@@ -3627,10 +3799,13 @@
       "location": "User Space 프로세스 (KVM_RUN 루프 및 virtio 백엔드)",
       "contrast": "KVM이 커널(Ring 0)에서 CPU·메모리 가상화 가속을 맡는다면, QEMU는 사용자 공간(Ring 3)에서 가상 장치 모델링과 호스트 파일·네트워크 연결을 담당합니다.",
       "related": [
+        "DYN-15",
+        "LAY-06",
         "DYN-02",
         "C1-01",
         "LAY-02"
-      ]
+      ],
+      "drill": "DYN-15"
     },
     "ept_npt": {
       "name": "EPT · NPT (2차원 페이지 테이블)",
@@ -3642,10 +3817,13 @@
       "location": "CPU MMU 하드웨어 · KVM 호스트 EPT 페이지 테이블",
       "contrast": "단일 OS의 MMU는 4단계 페이지 테이블(최대 4회 조회)만 거치지만, EPT 환경에서 TLB 미스가 나면 게스트·호스트 테이블이 곱해져(최대 24회) TLB/HugePage 관리가 더욱 중요합니다.",
       "related": [
+        "DYN-15",
+        "LAY-06",
         "C3-04",
         "DYN-08",
         "C2-04"
-      ]
+      ],
+      "drill": "DYN-15"
     },
     "speculative_exec": {
       "name": "투기적 실행 (Speculative Exec)",
@@ -3657,10 +3835,13 @@
       "location": "CPU 코어 비순차 실행 파이프라인 · 리오더 버퍼",
       "contrast": "아키텍처 상태(레지스터·메모리 값)는 투기 실패 시 완전히 원상 복구되지만, 마이크로아키텍처 상태(CPU 캐시 라인 적재 여부)는 그대로 남아 공격 단서가 됩니다.",
       "related": [
+        "AUX-13",
+        "C2-07",
         "LAY-03",
         "LAY-02",
         "AUX-06"
-      ]
+      ],
+      "drill": "AUX-13"
     },
     "branch_predictor": {
       "name": "분기 예측기 (Branch Predictor)",
@@ -3672,10 +3853,12 @@
       "location": "CPU 프론트엔드 인출 유닛 (BTB · PHT 하드웨어)",
       "contrast": "정상 워크로드에서는 분기 예측기가 파이프라인 효율을 95% 이상 높여 주지만, 공격자가 예측 이력을 오염시키면 커널·샌드박스 우회 투기 실행에 악용됩니다.",
       "related": [
+        "AUX-13",
         "LAY-02",
         "LAY-03",
         "C1-01"
-      ]
+      ],
+      "drill": "AUX-13"
     },
     "cache_side_channel": {
       "name": "캐시 부채널 (Flush+Reload)",
@@ -3687,10 +3870,13 @@
       "location": "CPU L1/L3 캐시 라인 ↔ 공격자 타이밍 측정 코드(rdtsc)",
       "contrast": "전통적 버퍼 오버플로는 권한 경계를 직접 뚫거나 제어 흐름을 탈취하지만, 캐시 부채널은 하드웨어 지연 시간 차이만으로 격리된 메모리의 내용을 훔쳐 봅니다.",
       "related": [
+        "AUX-13",
+        "C2-07",
         "LAY-03",
         "LAY-02",
         "AUX-06"
-      ]
+      ],
+      "drill": "AUX-13"
     },
     "kpti_isolation": {
       "name": "KPTI (커널 페이지 테이블 격리)",
@@ -3702,10 +3888,13 @@
       "location": "Kernel Space (arch/x86/mm/pti.c · 이중 PGD + PCID)",
       "contrast": "KPTI는 커널 주소 매핑을 물리적으로 분리해 Meltdown을 막지만 시스템 콜·IRQ마다 CR3 전환 비용이 들므로, Intel PCID 기능과 함께 TLB 무효화 손실을 줄입니다.",
       "related": [
+        "AUX-13",
+        "C2-07",
         "C3-04",
         "LAY-02",
         "LAY-04"
-      ]
+      ],
+      "drill": "AUX-13"
     },
     "retpoline_mitig": {
       "name": "Retpoline · IBRS (Spectre 완화)",
@@ -3717,10 +3906,13 @@
       "location": "커널·컴파일러 기계어 변환 및 CPU MSR 제어",
       "contrast": "KPTI가 유저 공간에서 커널 메모리를 투기적으로 훔쳐보는 Meltdown을 막는다면, Retpoline과 LFENCE는 분기 예측기 오염으로 실행 경로를 속이는 Spectre를 완화합니다.",
       "related": [
+        "AUX-13",
+        "C2-07",
         "LAY-02",
         "C1-01",
         "C3-04"
-      ]
+      ],
+      "drill": "AUX-13"
     },
     "use_method": {
       "name": "USE 방법론 (자원 병목 프레임)",

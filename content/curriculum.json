@@ -21,6 +21,14 @@
     {
       "id": "p5",
       "title": "5. 영속성 · 파일시스템 · 스토리지 스택"
+    },
+    {
+      "id": "p6",
+      "title": "6. I/O 서브시스템 · 인터럽트 · 네트워크 스택"
+    },
+    {
+      "id": "p7",
+      "title": "7. 가상화 · 컨테이너 격리 · 시스템 보안"
     }
   ],
   "order": [
@@ -62,7 +70,18 @@
     "DYN-11",
     "DYN-12",
     "AUX-09",
-    "AUX-10"
+    "AUX-10",
+    "C2-06",
+    "DYN-13",
+    "AUX-11",
+    "C3-07",
+    "DYN-14",
+    "AUX-12",
+    "C2-07",
+    "LAY-06",
+    "C3-08",
+    "DYN-15",
+    "AUX-13"
   ],
   "nav": {
     "kernel": "C2-01",
@@ -198,7 +217,56 @@
     "lvm_layer": "AUX-10",
     "procfs_vfs": "AUX-10",
     "sysfs_vfs": "AUX-10",
-    "tmpfs_vfs": "AUX-10"
+    "tmpfs_vfs": "AUX-10",
+    "io_net": "C2-06",
+    "nic": "DYN-14",
+    "mmio_port": "C2-06",
+    "polling_io": "C2-06",
+    "irq_controller": "C2-06",
+    "top_half_isr": "DYN-13",
+    "bottom_half_softirq": "DYN-13",
+    "char_driver": "C2-06",
+    "net_driver": "DYN-14",
+    "dma_controller": "DYN-13",
+    "io_blocking": "AUX-11",
+    "io_nonblocking": "AUX-11",
+    "io_select_poll": "AUX-11",
+    "io_epoll": "C3-07",
+    "io_uring_ring": "AUX-11",
+    "epoll_rbtree": "C3-07",
+    "epoll_rdllist": "C3-07",
+    "epoll_lt_et": "C3-07",
+    "socket_skbuff": "DYN-14",
+    "sock_recv_q": "C3-07",
+    "sock_backlog": "C3-07",
+    "napi_poll": "DYN-14",
+    "tcp_ip_stack": "DYN-14",
+    "read_write_copy": "AUX-12",
+    "sendfile_zerocopy": "AUX-12",
+    "sg_dma": "AUX-12",
+    "dac_uid_gid": "C2-07",
+    "suid_risk": "C2-07",
+    "linux_caps": "C2-07",
+    "seccomp_bpf": "C2-07",
+    "lsm_mac": "C2-07",
+    "container_runtime": "C3-08",
+    "hypervisor_vmm": "LAY-06",
+    "guest_kernel": "DYN-15",
+    "ns_pid_net": "C3-08",
+    "ns_mnt_user": "C3-08",
+    "cgroup_v2": "C3-08",
+    "overlayfs_union": "C3-08",
+    "pivot_root_fs": "C3-08",
+    "vmx_root_nonroot": "DYN-15",
+    "vm_exit_entry": "DYN-15",
+    "kvm_module": "DYN-15",
+    "qemu_emul": "DYN-15",
+    "ept_npt": "DYN-15",
+    "speculative_exec": "AUX-13",
+    "branch_predictor": "AUX-13",
+    "cache_side_channel": "AUX-13",
+    "kpti_isolation": "AUX-13",
+    "retpoline_mitig": "AUX-13"
   },
   "parentMap": {
     "LAY-02": "C1-01",
@@ -237,7 +305,18 @@
     "DYN-11": "C3-06",
     "DYN-12": "C2-05",
     "AUX-09": "C2-05",
-    "AUX-10": "C2-05"
+    "AUX-10": "C2-05",
+    "C2-06": "C2-01",
+    "DYN-13": "C2-06",
+    "AUX-11": "C2-06",
+    "C3-07": "C2-06",
+    "DYN-14": "C2-06",
+    "AUX-12": "C2-06",
+    "C2-07": "C2-01",
+    "LAY-06": "C1-01",
+    "C3-08": "LAY-06",
+    "DYN-15": "LAY-06",
+    "AUX-13": "LAY-02"
   },
   "layerSets": {
     "LAY": [
@@ -260,6 +339,10 @@
       [
         "LAY-05",
         "디스크 레이아웃"
+      ],
+      [
+        "LAY-06",
+        "컨테이너 vs VM"
       ]
     ]
   }
