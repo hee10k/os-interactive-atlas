@@ -68,7 +68,7 @@
       "label": "systemd 공식 문서 (bootup · systemd-analyze)",
       "url": "https://systemd.io/"
     },
-    "next": ["C2-01", "LAY-01"],
+    "next": ["C3-01", "C2-01"],
     "quiz": {
       "question": "Docker 컨테이너 안에서 systemctl이나 systemd-analyze를 실행했을 때 흔히 오류가 발생하는 근본적인 이유는 무엇인가요?",
       "choices": [
@@ -78,6 +78,296 @@
       ],
       "answer": 0,
       "why": "컨테이너는 가상머신처럼 BIOS/UEFI → 부트로더 → 커널 부팅 → PID 1 systemd 흐름을 거치지 않고, 이미 떠 있는 호스트 커널 위에서 격리된 namespace로 응용 프로세스만 즉시 PID 1로 실행합니다."
+    }
+  },
+  {
+    "view": "C3-01",
+    "title": "/proc/<pid>/status·ps·pstree로 프로세스 내부 관측",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (psmisc 패키지의 pstree와 procps 패키지의 ps를 함께 사용합니다.)",
+    "task": "현재 실행 중인 셸 프로세스($$)와 백그라운드 자식 프로세스의 /proc/<pid>/status, /proc/<pid>/fd, ps -eLf, pstree -p 출력을 대조해 커널 task_struct의 PID·PPID·TGID, 상태(State), 스레드 수(Threads), 실제 점유 메모리(VmRSS), 열린 파일 디스크립터가 어떻게 노출되는지 직접 확인합니다.",
+    "success": "/proc/$$/status에서 Pid·Tgid·PPid·State·Threads·VmRSS 값을 읽고, /proc/$$/fd 심볼릭 링크와 ps -eLf의 PID·LWP(커널 TID) 차이, pstree -p의 부모-자식 계층을 구분해 설명할 수 있으면 완료입니다.",
+    "files": {
+      "inspect-proc.sh": "#!/bin/sh\nset -u\nsleep 20 &\nCHILD_PID=$!\ntrap 'kill \"$CHILD_PID\" 2>/dev/null; wait \"$CHILD_PID\" 2>/dev/null || true' EXIT\n\necho \"=== Shell PID: $$ / Child PID: $CHILD_PID ===\"\ngrep -E '^(Name|State|Tgid|Pid|PPid|Threads|VmRSS|voluntary_ctxt_switches|nonvoluntary_ctxt_switches):' \"/proc/$$/status\"\n\necho \"=== Open File Descriptors (/proc/$$/fd) ===\"\nls -l \"/proc/$$/fd\"\n\necho \"=== Process & Thread View (ps -eLf) ===\"\nps -eLf | head -n 12\n\nif command -v pstree >/dev/null 2>&1; then\n  echo \"=== Process Tree (pstree -p $$) ===\"\n  pstree -p \"$$\"\nelse\n  echo \"=== Parent-Child View (pstree 미설치 시 ps) ===\"\n  ps -o pid,ppid,pgid,stat,comm -p \"$$,$CHILD_PID\"\nfi"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 ps(procps)와 pstree(psmisc) 설치 (최초 1회)\napt-get update && apt-get install -y procps psmisc\n\n# 1) 현재 셸($$)의 커널 task_struct 주요 필드 조회\ngrep -E '^(Name|State|Tgid|Pid|PPid|Threads|VmRSS|voluntary_ctxt_switches):' /proc/$$/status\n\n# 2) 열린 파일 디스크립터(0 stdin, 1 stdout, 2 stderr 등) 확인\nls -l /proc/$$/fd\n\n# 3) 스레드 단위(LWP)까지 포함해 프로세스 목록과 부모-자식 트리 확인\nps -eLf | head -n 15\npstree -p $$\n\n# 4) 스크립트로 자식 프로세스까지 함께 관측\nsh inspect-proc.sh",
+    "answer": "/proc/<pid>/status는 커널의 task_struct 자료구조 필드를 실시간 텍스트로 보여 주는 인터페이스입니다. 단일 스레드 셸에서는 Tgid(프로세스 대표 ID)와 Pid(커널 스레드 ID)가 같고 Threads는 1로 표시되지만, 멀티스레드 앱에서는 /proc/<pid>/task/<tid>/status를 확인하면 모든 워커 스레드가 같은 Tgid를 공유하면서 각자 고유한 Pid(ps -eLf의 LWP 열)를 가집니다. 또한 VmRSS는 가상 메모리 전체 크기(VmSize)가 아니라 현재 실제 물리 RAM에 적재된 메모리 양이며, /proc/$$/fd 안의 숫자 심볼릭 링크는 task_struct->files가 가리키는 files_struct의 열린 파일 디스크립터 목록입니다.",
+    "docs": {
+      "label": "proc(5) · /proc/<pid>/status 및 fd 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man5/proc.5.html"
+    },
+    "next": ["DYN-03", "C2-02"],
+    "quiz": {
+      "question": "멀티스레드 프로세스(PID 4200, 워커 스레드 3개)에서 워커 스레드 중 하나의 /proc/4200/task/<tid>/status를 조회했을 때 나타나는 Pid와 Tgid 값의 관계로 가장 정확한 것은 무엇인가요?",
+      "choices": [
+        "워커 스레드도 독립 프로세스이므로 Tgid와 Pid가 모두 4200으로 동일하고 Threads만 1로 표시된다",
+        "Tgid는 0으로 비어 있고 PPid에만 4200이 기록되며 VmRSS는 스레드별로 3분의 1씩 분할된다",
+        "Tgid는 프로세스 대표 번호인 4200으로 동일하고, Pid만 해당 스레드의 고유 커널 TID 번호로 다르게 표시된다"
+      ],
+      "answer": 2,
+      "why": "Linux 커널은 프로세스와 스레드를 모두 task_struct로 관리합니다. 사용자 공간의 getpid()는 스레드 그룹 대표 번호인 tgid(4200)를 돌려주고, 각 스레드를 구분하는 고유 커널 식별자인 task_struct->pid가 status의 Pid 및 ps -eLf의 LWP 열로 노출됩니다."
+    }
+  },
+  {
+    "view": "DYN-03",
+    "title": "좀비·고아 프로세스 재현 및 시그널(SIGTERM/SIGKILL) 제어",
+    "env": "로컬 셸",
+    "start": "Python 3가 설치된 macOS 또는 Linux 로컬 터미널(또는 Docker 연습 컨테이너)이 열려 있습니다.",
+    "task": "부모가 wait()를 호출하지 않고 잠들어 있는 동안 먼저 종료된 자식이 좀비(Z/defunct) 상태가 되는 현상을 재현합니다. 이어 좀비 PID에 kill -9(SIGKILL)를 보내도 제거되지 않는 이유를 확인하고, 부모를 종료하거나 wait()를 실행해 커널 또는 PID 1이 좀비를 회수하는 과정을 관찰합니다.",
+    "success": "ps 출력에서 STAT이 Z(또는 Z+)인 좀비 프로세스를 확인하고, kill -9 <zombie_pid> 이후에도 사라지지 않음을 검증한 뒤, 부모 프로세스를 종료하거나 wait() 완료 후 좀비가 사라지는 것을 확인하면 완료입니다.",
+    "files": {
+      "zombie_demo.py": "#!/usr/bin/env python3\nimport os\nimport sys\nimport time\n\n\ndef main() -> None:\n    mode = sys.argv[1] if len(sys.argv) > 1 else \"zombie\"\n    pid = os.fork()\n    if pid == 0:\n        if mode == \"orphan\":\n            print(f\"[orphan child] PID={os.getpid()} initial PPID={os.getppid()}\", flush=True)\n            time.sleep(3)\n            print(f\"[orphan child] adopted PPID={os.getppid()}\", flush=True)\n        os._exit(0)\n\n    if mode == \"orphan\":\n        print(f\"[orphan parent] PID={os.getpid()} exiting immediately\", flush=True)\n        os._exit(0)\n\n    print(f\"[parent] PID={os.getpid()}, [zombie child] PID={pid}\", flush=True)\n    print(f\"Check state:  ps -o pid,ppid,stat,comm -p {os.getpid()},{pid}\", flush=True)\n    print(f\"Try SIGKILL:  kill -9 {pid}\", flush=True)\n    print(f\"Kill parent:  kill -TERM {os.getpid()}  (or wait 15s for waitpid)\", flush=True)\n    time.sleep(15)\n    reaped_pid, status = os.waitpid(pid, 0)\n    print(f\"[parent] waitpid reaped PID={reaped_pid}, exit={os.waitstatus_to_exitcode(status)}\", flush=True)\n\n\nif __name__ == \"__main__\":\n    main()"
+    },
+    "commands": "# 1) 좀비 프로세스 재현 (백그라운드 실행 후 출력된 PID 확인)\npython3 zombie_demo.py &\n\n# 2) 좀비(Z / <defunct>) 상태 확인 및 kill -9 무효 확인\n# 출력된 <PARENT_PID>, <ZOMBIE_PID>를 아래에 대입해 실행합니다.\nps -o pid,ppid,stat,comm -p <PARENT_PID>,<ZOMBIE_PID>\nkill -9 <ZOMBIE_PID>\nps -o pid,ppid,stat,comm -p <PARENT_PID>,<ZOMBIE_PID>\n\n# 3) 부모 프로세스에 SIGTERM 전송 (또는 15초 후 waitpid 완료) -> 좀비 회수 확인\nkill -TERM <PARENT_PID>\nps -o pid,ppid,stat,comm -p <ZOMBIE_PID>\n\n# 4) 고아 프로세스 재입양(PPID -> 1) 확인\npython3 zombie_demo.py orphan && sleep 4",
+    "answer": "좀비(Z/defunct) 프로세스는 이미 exit()로 메모리와 열린 파일 디스크립터를 모두 반납하고 종료 코드와 task_struct 슬롯만 남은 상태입니다. 이미 죽은 상태이므로 kill -9(SIGKILL)를 보내도 시그널 핸들링 대상이 아니어서 사라지지 않습니다. 반면 부모 프로세스에 SIGTERM을 보내 종료시키거나 부모가 waitpid()를 호출하면 커널(또는 PID 1)이 자식의 종료 상태를 회수해 좀비 슬롯을 완전히 정리합니다. 반대로 부모가 먼저 죽고 살아남은 자식(orphan 모드)은 커널이 자동으로 PPID를 1(init/systemd 또는 subreaper)로 재연결해 고아 프로세스가 좀비로 남지 않도록 관리합니다.",
+    "docs": {
+      "label": "fork(2) · wait(2) 및 좀비·고아 프로세스 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man2/fork.2.html"
+    },
+    "next": ["AUX-02", "DYN-05"],
+    "quiz": {
+      "question": "ps 출력에서 STAT이 Z(<defunct>)인 좀비 프로세스가 대량으로 발견되었을 때, 이를 제거하기 위해 운영자가 취해야 할 가장 올바른 조치는 무엇인가요?",
+      "choices": [
+        "좀비 PID마다 직접 kill -9(SIGKILL)를 반복 전송해 즉시 강제 종료한다",
+        "좀비는 이미 종료된 상태이므로 PPID로 부모 프로세스를 찾아 wait() 수거 버그를 수정하거나, 필요 시 부모 프로세스를 정상 종료해 PID 1이 수거하게 한다",
+        "자식 프로세스가 /proc/<pid>/fd를 더 많이 열도록 ulimit -n 상한을 올린다"
+      ],
+      "answer": 1,
+      "why": "좀비 프로세스는 이미 실행이 끝나 SIGKILL로 죽일 수 없습니다. 해당 좀비의 PPID인 부모 프로세스가 SIGCHLD 핸들러나 waitpid()로 종료 상태를 회수하도록 고치거나, 부모를 종료해 커널이 PID 1에 입양·수거하도록 해야 PID 슬롯이 해제됩니다."
+    }
+  },
+  {
+    "view": "AUX-02",
+    "title": "워크로드별 CPU 스케줄링 지연·Convoy·기아 판별 (시뮬레이터)",
+    "env": "브라우저 모의",
+    "start": "배치 연산 작업과 대화형 API 요청이 단일 CPU 코어 준비 큐에 함께 몰리는 서버 장애 시뮬레이터가 열려 있습니다.",
+    "task": "200ms CPU 바운드 배치 작업이 4개의 5ms 대화형 API 요청보다 1ms 먼저 도착하고 백그라운드 CPU 작업이 계속 유입되는 상황에서, 호위 효과(Convoy Effect)와 기아(Starvation) 없이 응답 시간과 공정성을 모두 지키도록 스케줄링 정책과 타임 퀀텀 설정을 수정합니다.",
+    "success": "시뮬레이터에서 두 설정을 조합해 실행 검증(모의)을 눌렀을 때 초록색 정상 출력(ok)으로 전환되고, FIFO의 호위 효과와 부스트 없는 고정 우선순위의 기아 원인을 구분해 설명할 수 있으면 완료입니다.",
+    "answer": "긴 CPU 바운드 배치 작업 뒤에 짧은 대화형 요청이 줄지어 대기할 때, 비선점 FIFO를 선택하거나 타임 퀀텀이 너무 길면(또는 무제한이면) 짧은 5ms API 요청들까지 모두 200ms 이상 기다리는 호위 효과(Convoy Effect)가 발생합니다. 반면 우선순위를 고정한 비선점 SJF나 우선순위 부스트가 없는 설정에서는 대화형·짧은 작업이 연속 유입될 때 하위 큐의 배치 작업이 영원히 밀리는 기아(Starvation)가 발생합니다. MLFQ 정책에 짧은 타임 퀀텀(10ms)과 주기적 우선순위 부스트를 결합하면, 배치 작업은 첫 퀀텀(10ms) 이후 하위 큐로 강등되어 대화형 API 요청이 즉시 p99 < 25ms로 응답하고, 일정 주기 S마다 부스트가 동작해 배치 작업도 굶지 않고 완료됩니다.",
+    "docs": {
+      "label": "OSTEP · CPU Scheduling & MLFQ (7장~8장)",
+      "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/"
+    },
+    "next": ["C3-02", "DYN-04"],
+    "quiz": {
+      "question": "긴 CPU 바운드 배치 작업과 짧은 대화형 API 요청이 섞여 들어올 때, MLFQ가 주기적 우선순위 부스트(Priority Boost)를 반드시 함께 적용하는 핵심 이유는 무엇인가요?",
+      "choices": [
+        "하위 큐로 강등된 CPU 바운드 작업이 계속되는 I/O·대화형 요청에 밀려 영원히 실행되지 못하는 기아(Starvation)를 막기 위해서다",
+        "CPU 바운드 작업의 vruntime을 0으로 초기화해 모든 대화형 요청을 FIFO 순서로 대기시키기 위해서다",
+        "타이머 인터럽트를 완전히 비활성화해 문맥 전환 횟수를 0으로 줄이기 위해서다"
+      ],
+      "answer": 0,
+      "why": "MLFQ에서 타임 퀀텀을 다 쓴 CPU 바운드 작업은 하위 큐로 내려갑니다. 만약 상위 큐에 I/O·대화형 작업이 끊임없이 들어오면 하위 큐 작업이 기아 상태에 빠지므로, 일정 주기마다 모든 작업을 최상위 큐로 올리는 Priority Boost가 필요합니다."
+    },
+    "sim": {
+      "prompt": "배치 연산(200ms)이 API 요청 4건(각 5ms)보다 1ms 먼저 도착하는 혼재 워크로드의 스케줄링 지연을 진단하고 정상 설정을 선택하세요.",
+      "broken": "[현재 장애 프로파일: single-core mixed workload]\n- Job Batch-0 (CPU-bound 200ms) arrives @ t=0ms\n- Req API-1..4 (Interactive 5ms each) arrive @ t=1ms\n- Background CPU-heavy stream continues arriving\n[현재 설정] policy=FIFO, quantum=unlimited, boost=disabled\n[관측 증상] API-1..4 p99 응답 지연 219ms (호위 효과 발생!)",
+      "fields": [
+        {
+          "label": "스케줄링 정책 선택",
+          "options": [
+            "FIFO (선입선출)",
+            "비선점 SJF (고정 우선순위)",
+            "MLFQ (시분할 + 주기적 우선순위 부스트)"
+          ],
+          "correct": "MLFQ (시분할 + 주기적 우선순위 부스트)"
+        },
+        {
+          "label": "타임 퀀텀 및 기아 방지 설정",
+          "options": [
+            "타임 퀀텀 무제한 (선점 없음)",
+            "짧은 타임 퀀텀(10ms) + 주기적 우선순위 부스트",
+            "긴 타임 퀀텀(500ms) + 부스트 없음"
+          ],
+          "correct": "짧은 타임 퀀텀(10ms) + 주기적 우선순위 부스트"
+        }
+      ],
+      "rules": [
+        { "mismatchIndex": 0, "outputKey": "bad_policy" },
+        { "mismatchIndex": 1, "outputKey": "bad_quantum" }
+      ],
+      "outputs": {
+        "ok": "[OK · 정상 스케줄링 복구]\n- 정책: MLFQ (10ms 짧은 타임 퀀텀 + 주기적 우선순위 부스트)\n- Batch-0(t=0ms)은 Q0에서 10ms 실행 후 하위 큐(Q1)로 강등됩니다.\n- API-1..4(각 5ms)는 상위 큐에서 선점 실행되어 평균 응답 지연 11.5ms, p99 24ms로 복구되었습니다.\n- 주기적 Priority Boost가 백그라운드 CPU 작업의 기아(Starvation)를 방지해 전체 배치 완료율도 100% 유지됩니다.",
+        "bad_policy": "[FAIL · 호위 효과(Convoy Effect) 또는 비선점 지연 지속]\n- 원인: 선택한 정책이 선점형 다단계 피드백(MLFQ)이 아니므로 긴 200ms Batch-0 작업이 코어를 선점당하지 않거나 고정 우선순위 편향이 발생합니다.\n- 관측: API-1..4가 Batch-0 완료(t=200ms) 뒤로 줄줄이 밀려 평균 대기 시간 206.5ms, API 타임아웃이 발생했습니다.\n- 해결: 대화형 작업과 배치 작업을 실행 이력으로 분리하는 MLFQ 정책을 선택하세요.",
+        "bad_quantum": "[FAIL · 긴 퀀텀 지연 및 하위 큐 기아(Starvation) 발생]\n- 원인: 타임 퀀텀이 무제한이거나 500ms로 지나치게 길어 Batch-0이 사실상 선점되지 않고, 우선순위 부스트도 비활성화되어 있습니다.\n- 관측: API-1..4 첫 응답 지연이 200ms를 초과하고, 이후 대화형 요청이 몰릴 때 하위 큐 배치 작업의 CPU 대기 시간이 무한히 늘어나는 기아가 발생합니다.\n- 해결: 짧은 타임 퀀텀(10ms)으로 1차 응답성을 확보하고 주기적 우선순위 부스트를 켜세요.",
+        "bad": "[FAIL · 워크로드 혼합 스케줄링 지연]\n- 정책과 타임 퀀텀·부스트 조합이 맞지 않아 호위 효과 또는 기아 현상이 해소되지 않았습니다."
+      }
+    }
+  },
+  {
+    "view": "C3-02",
+    "title": "top·nice·renice·taskset CPU 친화도와 스케줄 비중 실습",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너 셸이 열려 있습니다. (단일 코어 경합을 재현하기 위해 두 워커를 taskset -c 0으로 같은 코어에 고정합니다.)",
+    "task": "taskset -c 0으로 두 CPU 집약 워커를 동일한 코어 0번의 런큐(cfs_rq)에 묶은 뒤, nice 0(가중치 1024)과 nice 19(가중치 15)의 CPU 시간 배분 차이를 ps와 top으로 측정합니다. 이어 renice로 실행 중 가중치를 변경했을 때 배분 비율이 어떻게 달라지는지 확인합니다.",
+    "success": "ps의 PSR 열에서 두 프로세스가 모두 0번 코어에 고정되었음을 확인하고, nice 0과 nice 19의 %CPU·누적 TIME이 가중치 비율(약 1024:15)에 맞게 크게 차이나다가 renice 후 격차가 줄어드는 것을 관측하면 완료입니다.",
+    "files": {
+      "cpu_nice_demo.sh": "#!/bin/sh\nset -u\ncleanup() {\n  kill \"${P_HIGH:-}\" \"${P_LOW:-}\" 2>/dev/null || true\n  wait \"${P_HIGH:-}\" \"${P_LOW:-}\" 2>/dev/null || true\n}\ntrap cleanup EXIT INT TERM\n\ntaskset -c 0 nice -n 0 sh -c 'i=0; while :; do i=$((i+1)); done' &\nP_HIGH=$!\ntaskset -c 0 nice -n 19 sh -c 'i=0; while :; do i=$((i+1)); done' &\nP_LOW=$!\n\necho \"Started workers on CPU 0: nice=0 PID=$P_HIGH, nice=19 PID=$P_LOW\"\nsleep 4\necho \"=== Before renice (CPU 0 contention: nice 0 vs 19) ===\"\nps -o pid,ni,psr,pcpu,time,comm -p \"$P_HIGH,$P_LOW\"\n\necho \"=== Applying renice -n 15 to PID $P_HIGH ===\"\nrenice -n 15 -p \"$P_HIGH\" >/dev/null\nsleep 4\necho \"=== After renice (nice 15 vs 19) ===\"\nps -o pid,ni,psr,pcpu,time,comm -p \"$P_HIGH,$P_LOW\"\n\nif command -v top >/dev/null 2>&1; then\n  echo \"=== top snapshot ===\"\n  top -b -n 2 -d 1 -p \"$P_HIGH,$P_LOW\"\nfi"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps 설치 (top, ps 제공 / taskset·nice는 기본 포함)\napt-get update && apt-get install -y procps util-linux\n\n# 1) CPU 0에 서로 다른 nice 값으로 두 워커를 실행해 비중 차이 관측\nsh cpu_nice_demo.sh\n\n# 2) 현재 셸의 CPU 친화도 마스크 및 허용 코어 목록 확인\ntaskset -pc $$\ngrep Cpus_allowed_list /proc/$$/status",
+    "answer": "Linux CFS·EEVDF 스케줄러는 nice 값(-20~+19)을 직접 우선순위 줄 세우기에 쓰지 않고 가중치(load_weight)로 환산해 vruntime 증가 속도를 조절합니다. nice 0의 가중치는 1024이고 nice 19의 가중치는 15이므로, 두 프로세스를 taskset -c 0으로 같은 코어에 올려 경합시키면 nice 0이 약 98%, nice 19가 약 1~2% 수준으로 CPU를 나눕니다. 이후 renice -n 15로 첫 번째 워커의 가중치(36)를 낮추면 두 워커의 가중치 비율이 36:15(약 70:30)에 가까워져 CPU 배분도 즉시 재조정됩니다. 또한 taskset은 프로세스의 sched_affinity 마스크를 제한해 캐시 친화성을 지키는 대신 다른 유휴 코어로의 부하 분산을 제한합니다.",
+    "docs": {
+      "label": "taskset(1) · nice(1) 및 sched(7) 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/taskset.1.html"
+    },
+    "next": ["AUX-03", "DYN-04"],
+    "quiz": {
+      "question": "멀티코어 서버에서 두 CPU 집약 프로세스에 nice -n 0과 nice -n 19를 주었는데도 두 프로세스가 각각 다른 빈 코어에서 동시에 100% CPU를 사용하고 있습니다. 왜 nice 비율에 따른 CPU 제한이 걸리지 않았을까요?",
+      "choices": [
+        "nice -n 19는 실시간(SCHED_FIFO) 정책으로 자동 승격되어 일반 프로세스와 같은 비중을 받기 때문이다",
+        "컨테이너나 리눅스 기본 환경에서는 taskset을 쓰지 않으면 커널 스케줄러가 vruntime 계산을 비활성화하기 때문이다",
+        "Linux CFS/EEVDF는 코어별 독립 런큐(Per-CPU rq)를 사용하므로 유휴 코어가 남아 있으면 작업이 분산되어 각 코어에서 100%를 쓸 수 있고, 가중치 비율은 같은 코어나 전체 코어가 포화되어 경합할 때만 CPU를 나눈다"
+      ],
+      "answer": 2,
+      "why": "nice 가중치는 유휴 CPU가 남는데도 프로세스를 억지로 놀리는 상한 제한(cgroup cpu.max)이 아닙니다. 같은 코어(taskset -c 0)나 전체 코어가 포화된 경합 상황에서만 vruntime 비율대로 CPU를 배분합니다."
+    }
+  },
+  {
+    "view": "AUX-03",
+    "title": "파이프·유닉스 도메인 소켓·공유 메모리(lsof·ipcs) 관측",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다.",
+    "task": "이름 있는 파이프(FIFO), 유닉스 도메인 소켓(AF_UNIX), POSIX 공유 메모리(/dev/shm + mmap)를 생성해 통신 중인 상태에서 /proc/<pid>/fd, lsof, ss -xl, ipcs -m 명령으로 각 IPC 객체가 커널과 파일시스템에 어떤 형태로 드러나는지 비교 관측합니다.",
+    "success": "/proc/<pid>/fd와 lsof 출력에서 FIFO 파이프, unix 소켓, /dev/shm 메모리 매핑 FD를 각각 식별하고, ss -xl에서 AF_UNIX 소켓의 경로와 큐 상태를, ls -l /dev/shm 및 ipcs -m으로 POSIX·System V 공유 메모리 상태를 구분해 설명할 수 있으면 완료입니다.",
+    "files": {
+      "ipc_observe_demo.py": "#!/usr/bin/env python3\nimport mmap\nimport os\nimport socket\nimport time\n\nFIFO_PATH = \"/tmp/atlas_pipe.fifo\"\nSOCK_PATH = \"/tmp/atlas_unix.sock\"\nSHM_PATH = \"/dev/shm/atlas_shm_demo\"\n\nfor p in (FIFO_PATH, SOCK_PATH, SHM_PATH):\n    if os.path.exists(p):\n        os.unlink(p)\n\nos.mkfifo(FIFO_PATH)\nfifo_fd = os.open(FIFO_PATH, os.O_RDWR | os.O_NONBLOCK)\nos.write(fifo_fd, b\"hello-fifo\\n\")\n\nsrv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\nsrv.bind(SOCK_PATH)\nsrv.listen(1)\ncli = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\ncli.connect(SOCK_PATH)\nconn, _ = srv.accept()\ncli.sendall(b\"hello-af-unix\")\n\nshm_fd = os.open(SHM_PATH, os.O_CREAT | os.O_RDWR, 0o600)\nos.ftruncate(shm_fd, 4096)\nmm = mmap.mmap(shm_fd, 4096)\nmm[:13] = b\"hello-shm-map\"\n\nprint(f\"IPC demo PID={os.getpid()} active for 25s\", flush=True)\nprint(f\"Inspect FDs:   ls -l /proc/{os.getpid()}/fd\", flush=True)\nprint(f\"Inspect lsof:  lsof -p {os.getpid()}\", flush=True)\nprint(\"Inspect sock:  ss -xlp | grep atlas_unix\", flush=True)\nprint(\"Inspect shm:   ls -l /dev/shm && ipcs -m\", flush=True)\ntime.sleep(25)\n\nmm.close()\nfor fd in (fifo_fd, shm_fd):\n    os.close(fd)\nfor s in (conn, cli, srv):\n    s.close()\nfor p in (FIFO_PATH, SOCK_PATH, SHM_PATH):\n    if os.path.exists(p):\n        os.unlink(p)"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 관측 도구 및 python3 설치 (최초 1회)\napt-get update && apt-get install -y python3 lsof iproute2 util-linux\n\n# 1) 이름 있는 파이프(FIFO) · 유닉스 소켓 · /dev/shm 공유 메모리 생성 후 백그라운드 실행\npython3 ipc_observe_demo.py &\nDEMO_PID=$!\n\n# 2) 열린 파이프·소켓·매핑 파일 디스크립터 확인 (/proc/<pid>/fd 및 lsof)\nls -l \"/proc/$DEMO_PID/fd\"\nlsof -p \"$DEMO_PID\"\n\n# 3) 커널 유닉스 도메인 소켓 상태 및 POSIX/SysV 공유 메모리 확인\nss -xlp | grep atlas_unix\nls -l /dev/shm\nipcs -m\n\n# 4) 단독 mkfifo 테스트 (FIFO 파일 유형 'p' 확인)\nmkfifo /tmp/test_pipe && ls -l /tmp/test_pipe && rm -f /tmp/test_pipe",
+    "answer": "Linux에서는 프로세스 간 통신 자원도 대부분 파일 디스크립터 또는 커널 테이블 항목으로 노출됩니다. FIFO와 익명 파이프는 /proc/<pid>/fd에서 pipe:[inode] 또는 FIFO 경로를 가리키며 실제 데이터는 디스크가 아닌 커널 64KB 링 버퍼를 거칩니다. 유닉스 도메인 소켓(AF_UNIX)은 ss -xl과 lsof에서 type=unix로 나타나며 TCP/IP 헤더나 네트워크 카드 없이 커널 소켓 버퍼(sk_buff)로 양방향 통신을 처리합니다. 반면 POSIX 공유 메모리(/dev/shm + mmap)는 lsof의 mem 매핑으로 잡히고 ipcs -m은 System V shmget 세그먼트를 조회합니다. 공유 메모리는 커널 복사를 없애 가장 빠르지만 커널이 순서를 조율해 주지 않으므로 세마포어나 Futex 동기화를 반드시 함께 써야 합니다.",
+    "docs": {
+      "label": "unix(7) · pipe(7) · shm_overview(7) 공식 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man7/unix.7.html"
+    },
+    "next": ["DYN-07", "C2-03"],
+    "quiz": {
+      "question": "같은 호스트의 두 프로세스가 대용량 데이터를 주고받기 위해 /dev/shm 기반 공유 메모리(mmap)를 선택했을 때, 파이프나 유닉스 도메인 소켓(AF_UNIX)과 달리 애플리케이션이 반드시 추가로 구현해야 하는 것은 무엇인가요?",
+      "choices": [
+        "모든 바이트에 IPv4 헤더와 TCP 체크섬을 붙여 루프백 인터페이스로 송신해야 한다",
+        "커널이 읽기·쓰기 순서와 버퍼 가시성을 대신 동기화해 주지 않으므로, 세마포어나 Futex 같은 별도 동기화 수단으로 동시 접근을 제어해야 한다",
+        "매 write() 호출마다 mkfifo로 새 파일 경로를 만들어 부모 프로세스에 FD를 넘겨야 한다"
+      ],
+      "answer": 1,
+      "why": "파이프와 AF_UNIX 소켓은 커널이 read()/write() 시스템 콜 경계에서 커널 버퍼 잠금과 블로킹 대기를 대신 처리해 줍니다. 반면 공유 메모리는 동일 물리 RAM 프레임을 직접 읽고 쓰므로 경쟁 상태를 막기 위한 별도 동기화 프리미티브가 필수입니다."
+    }
+  },
+  {
+    "view": "DYN-07",
+    "title": "Spinlock vs Mutex(Futex) 선택 및 문맥 전환 비용 판단 (시뮬레이터)",
+    "env": "브라우저 모의",
+    "start": "8코어 서버의 I/O 포함 임계 구역과 1코어 컨테이너의 스핀락 장애 프로파일을 분석하는 브라우저 모의 시뮬레이터가 열려 있습니다.",
+    "task": "15ms 파일·DB I/O가 포함된 긴 임계 구역에서 유저 공간 스핀락이 800% CPU를 소모하는 문제와, 단일 코어 환경에서 선점된 보유 스레드를 기다리며 스핀 루프가 코어를 점유해 진행을 막는 문제를 해결하도록 올바른 락과 대기 전략을 선택합니다.",
+    "success": "두 드롭다운에서 15ms 긴 임계 구역과 단일 코어 환경에 맞는 Futex/Mutex 슬립 전략을 선택해 실행 검증(모의)에서 초록색 정상 프로파일(ok)을 확인하면 완료입니다.",
+    "answer": "스핀락이 문맥 전환 비용(수 마이크로초)보다 유리한 경우는 임계 구역이 수십~수백 나노초로 극히 짧고 락 보유자가 다른 물리 코어에서 즉시 풀어 줄 수 있을 때뿐입니다. 프로파일 (A)처럼 15ms I/O가 포함된 임계 구역에서는 대기 시간이 문맥 전환 비용보다 수천 배 길므로, 유저 공간에서 CAS 스핀을 돌리면 8코어 전체가 800% 바쁜 대기와 캐시 라인 핑퐁으로 포화됩니다. 또한 프로파일 (B) 같은 단일 코어(1 vCPU) 컨테이너에서는 락 보유 스레드가 선점되어 쉬고 있을 때 대기자 스레드가 스핀 루프로 코어를 점유하면 보유 스레드가 실행되어 락을 풀 기회조차 주지 못하고 타임 슬라이스 1틱을 통째로 낭비합니다. 따라서 두 경우 모두 경합 시 FUTEX_WAIT로 즉시 CPU를 양보하고 커널 대기 큐에 잠드는 Linux Mutex(Futex)가 올바른 선택입니다.",
+    "docs": {
+      "label": "futex(2) · Linux Mutex/Futex 공식 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man2/futex.2.html"
+    },
+    "next": ["AUX-05", "C3-03"],
+    "quiz": {
+      "question": "경합 시 문맥 전환 비용(약 2µs)이 드는 Mutex(Futex) 대신 Spinlock이 오히려 더 빠른 경우와, 반대로 절대 Spinlock을 쓰면 안 되는 경우를 바르게 짝지은 것은 무엇인가요?",
+      "choices": [
+        "멀티코어에서 임계 구역이 수백 나노초 이내로 매우 짧고 보유자가 곧바로 해제할 때는 Spinlock이 유리하지만, 단일 코어나 I/O 대기가 낀 긴 임계 구역에서는 Mutex/Futex를 써야 한다",
+        "임계 구역에 디스크 read()가 포함되어 수십 ms가 걸릴 때 Spinlock이 가장 빠르고, 10ns 정수 증가에는 Mutex가 빠르다",
+        "단일 코어 환경일수록 스핀 루프를 오래 돌려야 락 보유 스레드가 더 빨리 잠금 해제를 수행한다"
+      ],
+      "answer": 0,
+      "why": "문맥 전환 왕복 비용(수 마이크로초)보다 임계 구역이 훨씬 짧다면 멀티코어에서 잠깐 스핀하는 편이 빠릅니다. 반대로 임계 구역이 길거나 I/O를 기다리거나 단일 코어인 경우에는 즉시 CPU를 양보해 잠드는 Mutex/Futex가 필수입니다."
+    },
+    "sim": {
+      "prompt": "긴 15ms I/O 임계 구역(프로파일 A)과 1코어 컨테이너 경합(프로파일 B)의 CPU 폭주 원인을 진단하고 올바른 락 전략을 선택하세요.",
+      "broken": "[장애 프로파일 A: 8-core server, 15ms DB/file I/O in critical section]\n$ pidstat -u -w 1\n09:10:01  PID  %usr  %sys  %CPU  cswch/s  nvcswch/s  Command\n09:10:02 4120 794.0  1.2  795.2     4.0      180.0  worker_spin\n\n[장애 프로파일 B: 1-core container, holder descheduled while waiter spins]\n- Thread-1 holds spinlock (preempted at timer tick)\n- Thread-2 runs while (!CAS(0,1)) {} for full 10ms slice -> 0 progress!",
+      "fields": [
+        {
+          "label": "긴 임계 구역(15ms I/O 포함) 락 선택",
+          "options": [
+            "유저 공간 Spinlock (바쁜 대기 유지)",
+            "Linux Mutex / Futex (경합 시 FUTEX_WAIT 커널 슬립)",
+            "락 제거 후 volatile 변수만 사용"
+          ],
+          "correct": "Linux Mutex / Futex (경합 시 FUTEX_WAIT 커널 슬립)"
+        },
+        {
+          "label": "단일 코어 / 긴 대기 시 락 전략",
+          "options": [
+            "무한 CAS 스핀 루프 유지",
+            "슬립 기반 Mutex로 즉시 CPU 양보 (보유 스레드 실행 허용)",
+            "타임 퀀텀을 10배 늘려 스핀 유지"
+          ],
+          "correct": "슬립 기반 Mutex로 즉시 CPU 양보 (보유 스레드 실행 허용)"
+        }
+      ],
+      "rules": [
+        { "mismatchIndex": 0, "outputKey": "bad_lock" },
+        { "mismatchIndex": 1, "outputKey": "bad_singlecore" }
+      ],
+      "outputs": {
+        "ok": "[OK · Futex 슬립 전환으로 CPU 포화·단일코어 정지 해소]\n$ pidstat -u -w 1\n09:12:01  PID  %usr  %sys  %CPU  cswch/s  nvcswch/s  Command\n09:12:02 4120   6.4   1.1   7.5   1420.0       12.0  worker_futex\n\n- 무경합(99%) 구간: 유저 공간 CAS(0->1) Fast Path로 시스템 콜 0회 통과\n- 경합(15ms I/O) 및 1코어 환경: FUTEX_WAIT 커널 대기 큐 슬립(cswch/s 증가)으로 CPU를 비워 보유 스레드가 즉시 락을 해제하고 p99 지연이 정상화되었습니다.",
+        "bad_lock": "[FAIL · 프로파일 A 장애 지속: 바쁜 대기 800% CPU 또는 데이터 손상]\n$ perf top -p 4120\n  87.4%  worker_spin  [.] spin_lock_acquire (LOCK CMPXCHG cache ping-pong)\n\n- 원인: 15ms I/O 대기 시간 동안 스레드가 잠들지 않고 CAS 스핀을 유지해 8코어가 795% %usr로 포화되거나, volatile만 사용해 경쟁 상태(Lost Update)가 발생합니다.\n- 해결: 긴 임계 구역에는 경합 시 FUTEX_WAIT로 커널 슬립에 들어가는 Linux Mutex / Futex를 선택하세요.",
+        "bad_singlecore": "[FAIL · 프로파일 B 장애 지속: 단일 코어 보유 스레드 기아·스핀 낭비]\n- 원인: 1코어 환경에서 Thread-2가 스핀 루프로 코어를 계속 점유하면, 이미 선점당한 락 보유자 Thread-1이 CPU를 받아 unlock()할 수 없습니다.\n- 관측: 타임 퀀텀 전체가 헛스핀으로 소진되고(nvcswch/s 급증) 응답 지연이 퀀텀 배수만큼 악화됩니다.\n- 해결: 경합 시 즉시 CPU를 양보해 락 보유 스레드가 실행되도록 하는 슬립 기반 Mutex 전략을 선택하세요.",
+        "bad": "[FAIL · 락 전략 조합 오류]\n- 긴 I/O 임계 구역과 단일 코어 환경 모두 바쁜 대기 대신 Futex 슬립으로 CPU를 양보해야 합니다."
+      }
+    }
+  },
+  {
+    "view": "AUX-05",
+    "title": "교착 상태 스레드 스택 분석 및 락 획득 순서 수정 (실습·시뮬레이터)",
+    "env": "로컬 셸",
+    "start": "Python 3가 설치된 macOS·Linux 로컬 터미널이 열려 있으며, 두 스레드가 계좌 A↔B 이체를 동시에 수행하다 멈추는 교착 상태 재현 스크립트와 gdb 백트레이스 시뮬레이터가 준비되어 있습니다.",
+    "task": "1) deadlock_demo.py를 기본 모드와 fix 모드로 실행해 AB-BA 락 순서 역전이 만드는 교착 상태를 Python faulthandler 스택 덤프로 확인한 뒤 전역 락 순서(Lock Ordering)로 수정해 봅니다. 2) 아래 모의 시뮬레이터에서 gdb 'thread apply all bt' 덤프를 읽고 깨야 할 Coffman 조건과 Thread 2의 올바른 락 획득 순서를 선택합니다.",
+    "success": "deadlock_demo.py 기본 실행에서 두 워커 스레드가 second.lock 대기 라인에서 정지한 트레이스백을 확인하고, fix 모드 정상 완료 및 시뮬레이터 초록색 복구 출력(ok)을 확인하면 완료입니다.",
+    "files": {
+      "deadlock_demo.py": "#!/usr/bin/env python3\nimport faulthandler\nimport sys\nimport threading\nimport time\n\n\nclass Account:\n    def __init__(self, acc_id: int, balance: int) -> None:\n        self.id = acc_id\n        self.balance = balance\n        self.lock = threading.Lock()\n\n\ndef transfer(src: Account, dst: Account, amount: int, ordered: bool) -> None:\n    if ordered:\n        first, second = (src, dst) if src.id < dst.id else (dst, src)\n    else:\n        first, second = src, dst\n    with first.lock:\n        if not ordered:\n            time.sleep(0.05)\n        with second.lock:\n            src.balance -= amount\n            dst.balance += amount\n\n\ndef main() -> None:\n    ordered = len(sys.argv) > 1 and sys.argv[1] == \"fix\"\n    acc_a = Account(1, 1000)\n    acc_b = Account(2, 1000)\n    print(f\"Running transfer demo (ordered={ordered})...\", flush=True)\n    faulthandler.dump_traceback_later(3, exit=True)\n\n    t1 = threading.Thread(target=transfer, args=(acc_a, acc_b, 100, ordered), name=\"T1-AtoB\")\n    t2 = threading.Thread(target=transfer, args=(acc_b, acc_a, 50, ordered), name=\"T2-BtoA\")\n    t1.start()\n    t2.start()\n    t1.join()\n    t2.join()\n    faulthandler.cancel_dump_traceback_later()\n    print(f\"OK: A={acc_a.balance}, B={acc_b.balance}, total={acc_a.balance + acc_b.balance}\")\n\n\nif __name__ == \"__main__\":\n    main()"
+    },
+    "commands": "# 1) 교착 상태 재현 (3초 후 faulthandler가 모든 스레드 스택을 덤프하고 종료)\npython3 deadlock_demo.py\n\n# 2) 전역 락 순서(id 오름차순)를 적용한 fix 모드 정상 실행 확인\npython3 deadlock_demo.py fix\n\n# 3) (Linux 참고) 실행 중 교착된 프로세스 라이브 관측 명령\n# strace -f -e trace=futex -p <PID>\n# gdb -batch -ex \"thread apply all bt\" -p <PID>",
+    "answer": "Thread 1이 lock_account_A를 쥔 채 lock_account_B를 기다리고(futex WAIT) Thread 2가 lock_account_B를 쥔 채 lock_account_A를 기다리면, Coffman 4가지 조건(상호 배제, 점유와 대기, 비선점, 순환 대기)이 모두 성립해 두 스레드가 영원히 깨어나지 못합니다. 실무에서는 락 자체를 없애(상호 배제 제거) 잔액 경합을 허용하거나 커널이 남의 락을 강제로 빼앗게(비선점 제거) 할 수 없으므로, 모든 스레드가 항상 고유 계정 ID 오름차순(min(src, dst) → max(src, dst))으로 락을 잡도록 통일해 '순환 대기' 조건을 구조적으로 깨뜨리는 것이 가장 안전하고 표준적인 해법입니다.",
+    "docs": {
+      "label": "Linux Kernel Lockdep · 교착 상태 검증 설계 문서",
+      "url": "https://docs.kernel.org/locking/lockdep-design.html"
+    },
+    "next": ["C2-03", "AUX-04"],
+    "quiz": {
+      "question": "두 스레드가 계좌 이체 도중 AB-BA 교착 상태에 빠졌을 때, 잠들기(sleep) 지연을 추가하는 방법 대신 전역 락 순서(Lock Ordering)를 강제해야 하는 가장 근본적인 이유는 무엇인가요?",
+      "choices": [
+        "sleep(10ms)를 추가하면 CPU가 모든 L1 캐시 라인을 자동으로 비우기 때문이다",
+        "지연 시간은 실행 타이밍만 늦출 뿐 자원 대기 그래프의 순환 고리(A→B→A)를 없애지 못하므로, 전역 ID 오름차순 잠금으로 역방향 대기 자체를 불가능하게 만들어야 부하와 무관하게 교착이 원천 차단된다",
+        "sleep()을 호출하면 pthread_mutex가 스핀락으로 바뀌어 단일 코어에서 100% CPU를 쓰기 때문이다"
+      ],
+      "answer": 1,
+      "why": "타이밍 지연이나 우연한 스케줄링 회피는 부하가 높거나 컨텍스트 스위치가 겹치는 순간 언제든 교착 상태가 재발합니다. 모든 코드 경로가 min(src,dst) → max(src,dst) 순서를 따르면 대기 그래프가 비순환(DAG)으로 고정되어 순환 대기가 절대 성립할 수 없습니다."
+    },
+    "sim": {
+      "prompt": "gdb 스레드 백트레이스(thread apply all bt)에서 발견된 AB-BA 교착 상태를 분석해 끊어야 할 Coffman 조건과 수정된 락 순서를 선택하세요.",
+      "broken": "(gdb) thread apply all bt\n\nThread 1 (LWP 8102 \"T1-AtoB\"):\n#0  __lll_lock_wait (futex=0x7f1a0040b0 <lock_account_B>)\n#1  pthread_mutex_lock ()\n#2  transfer (src=Account_A, dst=Account_B)  /* holds lock_account_A! */\n\nThread 2 (LWP 8103 \"T2-BtoA\"):\n#0  __lll_lock_wait (futex=0x7f1a004080 <lock_account_A>)\n#1  pthread_mutex_lock ()\n#2  transfer (src=Account_B, dst=Account_A)  /* holds lock_account_B! */",
+      "fields": [
+        {
+          "label": "성립한 교착 상태 4조건 중 실무에서 가장 안전하게 끊을 조건",
+          "options": [
+            "상호 배제 제거 (락 없이 동시 잔액 수정)",
+            "순환 대기 제거 (모든 스레드가 계정 ID 오름차순으로 락 획득)",
+            "비선점 제거 (다른 스레드의 락을 커널이 강제 회수)"
+          ],
+          "correct": "순환 대기 제거 (모든 스레드가 계정 ID 오름차순으로 락 획득)"
+        },
+        {
+          "label": "Thread 2 이체 함수의 수정된 락 획득 순서",
+          "options": [
+            "lock(B) → lock(A) 유지",
+            "lock(min(src,dst)) → lock(max(src,dst)) (전역 순서 통일)",
+            "sleep(10ms) 추가 후 lock(B) → lock(A)"
+          ],
+          "correct": "lock(min(src,dst)) → lock(max(src,dst)) (전역 순서 통일)"
+        }
+      ],
+      "rules": [
+        { "mismatchIndex": 0, "outputKey": "bad_cond" },
+        { "mismatchIndex": 1, "outputKey": "bad_order" }
+      ],
+      "outputs": {
+        "ok": "[OK · 순환 대기 차단 완료 (Global Lock Ordering DAG)]\n- Thread 1 (A->B): lock(min(A,B)=A) -> lock(max(A,B)=B)\n- Thread 2 (B->A): lock(min(B,A)=A) -> lock(max(B,A)=B)\n- 두 스레드 모두 항상 A -> B 순서로만 잠금을 요청하므로 Wait-For Graph에 역방향 간선이 사라집니다.\n- 교착 상태 0건, 계좌 잔액 불변식(A + B) 100% 보존 상태로 완료되었습니다.",
+        "bad_cond": "[FAIL · 안전하지 않은 조건 제거 선택 (데이터 손상 또는 불가능)]\n- 원인: 상호 배제를 없애면 두 스레드가 잔액을 동시에 덮어써 Lost Update(잔액 불일치)가 발생하고, OS 커널은 유저 공간 스레드의 임계 구역 도중 락을 강제 회수할 수 없습니다.\n- 해결: 계좌 ID 오름차순 락 획득으로 '순환 대기' 조건을 구조적으로 끊어야 합니다.",
+        "bad_order": "[FAIL · AB-BA 순환 대기 유지됨 (__lll_lock_wait 계속 발생)]\n- 원인: Thread 2가 여전히 lock(B) -> lock(A) 순서로 획득하거나 sleep()으로 타이밍만 늦추면 부하 시 동일한 순환 대기가 재발합니다.\n- 관측: gdb에서 Thread 1은 lock_account_B, Thread 2는 lock_account_A의 futex에서 다시 영구 정지합니다.\n- 해결: 인자 순서와 무관하게 lock(min(src,dst)) -> lock(max(src,dst)) 전역 순서를 강제하세요.",
+        "bad": "[FAIL · 교착 상태 해소 조건 불일치]\n- 순환 대기 제거 원칙과 전역 락 획득 순서를 함께 선택해야 교착 상태가 완전히 사라집니다."
+      }
     }
   }
 ]
