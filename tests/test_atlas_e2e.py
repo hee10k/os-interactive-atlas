@@ -390,14 +390,33 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
         "selected": {"type": "node", "key": "fd_table"},
     }
 
-    # Verify LAY-04 and LAY-05 layer quick-switch tabs
+    # Verify LAY-04, LAY-05, and LAY-06 layer quick-switch tabs
     click_nav_view(page, "LAY-01")
-    page.locator("#layers button[data-go='LAY-04']").click()
-    page.wait_for_function("() => window.OSAtlas.view?.id === 'LAY-04'")
-    assert page.locator("#layers button[data-go='LAY-04']").get_attribute("aria-current") == "page"
-    page.locator("#layers button[data-go='LAY-05']").click()
-    page.wait_for_function("() => window.OSAtlas.view?.id === 'LAY-05'")
-    assert page.locator("#layers button[data-go='LAY-05']").get_attribute("aria-current") == "page"
+    for lay_id in ("LAY-04", "LAY-05", "LAY-06"):
+        page.locator(f"#layers button[data-go='{lay_id}']").click()
+        page.wait_for_function("(id) => window.OSAtlas.view?.id === id", arg=lay_id)
+        assert page.locator(f"#layers button[data-go='{lay_id}']").get_attribute("aria-current") == "page"
+
+    # M4 Part 6 & Part 8 multi-level drilldowns + 56th-page completion CTA
+    click_nav_view(page, "C2-01")
+    drill_from_node(page, "io_net", "C2-06")
+    drill_from_node(page, "dma_controller", "DYN-13")
+    page.locator("#parent").click()
+    assert page.evaluate("() => ({ id: window.OSAtlas.view.id, selected: window.OSAtlas.selected })") == {
+        "id": "C2-06",
+        "selected": {"type": "node", "key": "dma_controller"},
+    }
+    drill_from_node(page, "net_driver", "DYN-14")
+    page.locator("#parent").click()
+    assert page.evaluate("() => window.OSAtlas.view.id") == "C2-06"
+
+    click_nav_view(page, "AUX-14")
+    drill_from_node(page, "load_avg_metric", "DYN-16")
+    page.locator("#parent").click()
+    assert page.evaluate("() => window.OSAtlas.view.id") == "AUX-14"
+    drill_from_node(page, "dmesg_ringbuf", "AUX-15")
+    assert f"{len(order_ids)} / {len(order_ids)}" in page.locator("#detail-content .os-pager-pos").inner_text()
+    assert page.locator("#detail-content .os-pager button[data-diag-guide]").count() == 1
 
     # 2. Sequential pager and '[' / ']' keyboard navigation
     click_nav_view(page, "LAY-01")
@@ -881,8 +900,8 @@ def suite_5_responsive_4_viewports(browser, url):
             reopened_box = page.locator("#details").bounding_box()
             assert reopened_box and 100 < reopened_box["height"] < 500
 
-        # Also check M1/M2/M3 layout, sequence & simulator views for zero overflow across all 4 viewports
-        for extra_vid in ("DYN-01", "DYN-07", "AUX-05", "LAY-04", "LAY-05", "DYN-08", "AUX-09"):
+        # Also check M1-M4 layout, sequence & simulator views for zero overflow across all 4 viewports
+        for extra_vid in ("DYN-01", "DYN-07", "AUX-05", "LAY-04", "LAY-05", "LAY-06", "DYN-08", "AUX-09", "DYN-16", "DYN-19"):
             page.evaluate("(id) => window.OSAtlas.go(id)", extra_vid)
             extra_metrics = measure_layout(page)
             assert not extra_metrics["docOverflow"], f"Viewport {vw}x{vh} has docOverflow on {extra_vid}: {extra_metrics}"
