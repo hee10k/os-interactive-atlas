@@ -198,6 +198,9 @@
       "location": "PCIe 버스 / M.2 슬롯 (블록 디바이스 /dev/nvme0n1)",
       "contrast": "RAM은 약 80ns로 바이트 단위 직접 접근이 가능하지만 휘발성이고, NVMe SSD는 약 600배 느리지만 재부팅 후에도 데이터를 영구 보존합니다.",
       "related": [
+        "C2-05",
+        "LAY-05",
+        "AUX-10",
         "C1-01",
         "LAY-03",
         "DYN-02"
@@ -313,10 +316,15 @@
       "location": "Kernel Space (시스템 콜 계층과 개별 파일시스템 드라이버 사이)",
       "contrast": "ext4나 XFS는 디스크 블록 배치와 저널링을 구현하는 구체적인 파일시스템이고, VFS는 그 위에서 모든 파일시스템이 따르는 공통 추상 계층입니다.",
       "related": [
+        "C2-05",
+        "C3-06",
+        "DYN-11",
+        "AUX-10",
         "LAY-01",
         "DYN-01",
         "C2-01"
-      ]
+      ],
+      "drill": "C2-05"
     },
     "registers": {
       "name": "CPU 레지스터",
@@ -410,15 +418,16 @@
       "location": "Kernel Space 관리 (물리 RAM 페이지 프레임 내 파일 백업 페이지)",
       "contrast": "CPU L1~L3 캐시는 하드웨어가 64바이트 단위로 자동 관리하지만, 페이지 캐시는 OS 커널이 RAM을 활용해 파일 4KB 페이지를 소프트웨어적으로 관리합니다.",
       "related": [
+        "C2-05",
+        "DYN-11",
+        "DYN-12",
+        "LAY-05",
         "C2-04",
-        "LAY-04",
-        "DYN-08",
-        "AUX-08",
-        "DYN-10",
         "LAY-03",
-        "DYN-01",
+        "DYN-10",
         "C2-01"
-      ]
+      ],
+      "drill": "DYN-11"
     },
     "dma": {
       "name": "DMA 컨트롤러",
@@ -430,6 +439,9 @@
       "location": "PCIe 루트 콤플렉스 · 장치 버스 마스터 · 커널 드라이버 연계",
       "contrast": "CPU는 DMA 전송의 시작 주소와 길이를 설정하고 완료 인터럽트만 처리할 뿐, 실제 대량 바이트 복사는 DMA 엔진이 메모리 버스에서 수행합니다.",
       "related": [
+        "C2-05",
+        "DYN-11",
+        "DYN-12",
         "LAY-03",
         "C2-01"
       ]
@@ -703,6 +715,7 @@
       "contrast": "Linux에서 프로세스와 스레드는 별개의 구조체가 아니라 task_struct가 mm_struct와 files_struct를 공유하는지 여부로 구분됩니다.",
       "drill": "C3-01",
       "related": [
+        "C3-06",
         "C3-05",
         "DYN-09",
         "C2-02",
@@ -775,11 +788,14 @@
       "location": "Kernel Space (task_struct->files · /proc/<pid>/fd 출처)",
       "contrast": "프로세스의 FD 번호는 자기 files_struct 안에서만 의미 있는 지역 정수이고, 실제 읽기·쓰기 오프셋과 VFS inode는 커널의 struct file과 dentry에 연결됩니다.",
       "related": [
+        "C3-06",
+        "DYN-11",
         "C3-01",
         "DYN-01",
         "DYN-03",
         "AUX-03"
-      ]
+      ],
+      "drill": "DYN-11"
     },
     "signal_state": {
       "name": "시그널 마스크 · 핸들러",
@@ -2417,10 +2433,15 @@
       "location": "User→Kernel 경계 (syscall 테이블 · VFS 진입점)",
       "contrast": "fopen()/fread()는 사용자 공간에서 stdio 버퍼링을 수행하는 C 라이브러리 함수이고, open()/read()는 커널 VFS로 직접 진입하는 POSIX 시스템 콜입니다.",
       "related": [
+        "C2-05",
+        "C3-06",
+        "DYN-11",
+        "DYN-12",
         "DYN-01",
         "C1-01",
         "LAY-01"
-      ]
+      ],
+      "drill": "C3-06"
     },
     "ext4_xfs": {
       "name": "구체 파일시스템 (ext4 · XFS)",
@@ -2432,10 +2453,15 @@
       "location": "Kernel Space (fs/ext4/ · fs/xfs/ · VFS 하단)",
       "contrast": "VFS가 모든 파일시스템의 공통 인터페이스와 dentry·페이지 캐시를 제공한다면, ext4·XFS는 디스크 섹터 위에 실제로 어떤 비트맵과 트리를 기록할지 결정합니다.",
       "related": [
-        "C2-01",
-        "DYN-01",
-        "LAY-01"
-      ]
+        "C2-05",
+        "LAY-05",
+        "DYN-11",
+        "DYN-12",
+        "AUX-09",
+        "AUX-10",
+        "C2-01"
+      ],
+      "drill": "C2-05"
     },
     "block_layer": {
       "name": "Linux 블록 계층 (blk-mq)",
@@ -2447,9 +2473,14 @@
       "location": "Kernel Space (block/blk-mq.c · 파일시스템↔드라이버 사이)",
       "contrast": "파일시스템 계층은 파일·디렉터리와 바이트 오프셋을 이해하지만, 블록 계층 아래부터는 파일 개념 없이 오직 LBA(논리 블록 번호)와 섹터 길이만 다룹니다.",
       "related": [
+        "C2-05",
+        "DYN-11",
+        "DYN-12",
+        "AUX-10",
         "C2-01",
         "LAY-03"
-      ]
+      ],
+      "drill": "C2-05"
     },
     "io_scheduler": {
       "name": "I/O 스케줄러 (mq-deadline·BFQ)",
@@ -2461,9 +2492,13 @@
       "location": "Kernel Space (blk-mq 엘리베이터 · /sys/block/*/queue)",
       "contrast": "CPU 스케줄러(CFS·EEVDF)가 프로세스에게 코어 실행 시간을 나눈다면, I/O 스케줄러는 블록 장치에 들어갈 읽기·쓰기 요청의 처리 순서와 우선순위를 조율합니다.",
       "related": [
+        "C2-05",
+        "DYN-12",
+        "AUX-10",
         "C2-01",
         "C3-02"
-      ]
+      ],
+      "drill": "C2-05"
     },
     "nvme_driver": {
       "name": "NVMe 장치 드라이버",
@@ -2475,10 +2510,13 @@
       "location": "Kernel Space (drivers/nvme/host/ · PCIe 컨트롤러 직결)",
       "contrast": "블록 계층(blk-mq)은 NVMe·SATA·가상 디스크 모두에 공통으로 적용되는 추상 프레임워크이고, NVMe 드라이버는 그 아래에서 특정 하드웨어 프로토콜과 레지스터를 구동합니다.",
       "related": [
+        "C2-05",
+        "DYN-11",
+        "DYN-12",
         "LAY-03",
-        "C2-01",
-        "C1-01"
-      ]
+        "C2-01"
+      ],
+      "drill": "C2-05"
     },
     "block_device": {
       "name": "블록 디바이스 (/dev/nvme0n1)",
@@ -2490,10 +2528,14 @@
       "location": "VFS /dev 장치 노드 ↔ 물리 PCIe/SATA 스토리지",
       "contrast": "문자 디바이스(/dev/tty, /dev/null)는 시퀀셜 바이트 스트림으로 버퍼 캐시를 거치지 않지만, 블록 디바이스는 4KB 블록 단위 임의 탐색과 버퍼 캐시를 지원합니다.",
       "related": [
-        "C1-01",
+        "C2-05",
+        "AUX-10",
+        "LAY-05",
+        "DYN-12",
         "LAY-03",
-        "DYN-02"
-      ]
+        "C1-01"
+      ],
+      "drill": "AUX-10"
     },
     "open_file_table": {
       "name": "열린 파일 객체 (struct file)",
@@ -2505,10 +2547,13 @@
       "location": "Kernel Space (fs/file_table.c · 전역 열린 파일 풀)",
       "contrast": "inode가 디스크 파일 자체의 영구 속성(크기·권한)을 담는다면, struct file은 현재 열린 상태의 일시적 커서(f_pos)와 열기 플래그를 담습니다.",
       "related": [
+        "C3-06",
+        "DYN-11",
+        "DYN-12",
         "C3-01",
-        "DYN-01",
         "DYN-03"
-      ]
+      ],
+      "drill": "C3-06"
     },
     "vfs_dentry": {
       "name": "디렉터리 엔트리 (dentry)",
@@ -2520,9 +2565,13 @@
       "location": "Kernel Space (dcache 슬랩 캐시 · 경로 트리 구조)",
       "contrast": "dentry는 파일 이름과 디렉터리 계층 위치를 표현하며 하나의 파일에 여러 dentry(하드 링크)가 연결될 수 있고, inode는 이름과 무관하게 파일 본체 하나를 대표합니다.",
       "related": [
-        "DYN-01",
+        "C3-06",
+        "DYN-11",
+        "LAY-05",
+        "C2-05",
         "C2-01"
-      ]
+      ],
+      "drill": "C3-06"
     },
     "vfs_inode": {
       "name": "VFS 아이노드 (struct inode)",
@@ -2534,10 +2583,14 @@
       "location": "Kernel Space (icache 슬랩 · stat / ls -i 관측)",
       "contrast": "파일의 이름을 바꾸거나(mv) 다른 경로에 하드 링크를 추가해도 dentry만 변할 뿐 파일 본체인 inode 번호와 데이터 블록은 그대로 유지됩니다.",
       "related": [
-        "DYN-01",
-        "C2-01",
+        "C3-06",
+        "LAY-05",
+        "DYN-11",
+        "DYN-12",
+        "C2-05",
         "C3-01"
-      ]
+      ],
+      "drill": "C3-06"
     },
     "vfs_superblock": {
       "name": "VFS 슈퍼블록 (super_block)",
@@ -2549,9 +2602,13 @@
       "location": "Kernel Space (fs/super.c · 마운트 포인트별 1개)",
       "contrast": "inode가 개별 파일 하나의 메타데이터라면, super_block은 그 파일시스템 파티션 전체의 크기·블록 규칙·마운트 상태(ro/rw)를 대표합니다.",
       "related": [
-        "DYN-02",
-        "C2-01"
-      ]
+        "C3-06",
+        "LAY-05",
+        "C2-05",
+        "AUX-10",
+        "DYN-02"
+      ],
+      "drill": "LAY-05"
     },
     "hard_link": {
       "name": "하드 링크 (Hard Link)",
@@ -2563,9 +2620,12 @@
       "location": "동일 파일시스템 내 디렉터리 엔트리 → 동일 inode",
       "contrast": "하드 링크는 원본과 구분 없는 동등한 이름으로서 원본을 지워도 남지만, 심볼릭 링크는 경로 문자열을 담은 별도 inode라 원본 삭제 시 깨진 링크가 됩니다.",
       "related": [
-        "C2-01",
-        "DYN-01"
-      ]
+        "C3-06",
+        "LAY-05",
+        "C2-05",
+        "DYN-11"
+      ],
+      "drill": "C3-06"
     },
     "sym_link": {
       "name": "심볼릭 링크 (Symbolic Link)",
@@ -2577,9 +2637,12 @@
       "location": "별도 inode (S_IFLNK) · 대상 경로 문자열 보관",
       "contrast": "심볼릭 링크는 대상의 문자열 경로를 참조하므로 대상이 사라지면 깨지지만, 하드 링크는 같은 inode를 직접 참조하므로 어느 한쪽을 지워도 파일 데이터가 남습니다.",
       "related": [
-        "DYN-01",
-        "C2-01"
-      ]
+        "C3-06",
+        "DYN-11",
+        "C2-05",
+        "DYN-01"
+      ],
+      "drill": "C3-06"
     },
     "deleted_open_fd": {
       "name": "삭제된 열린 파일 (deleted)",
@@ -2591,10 +2654,13 @@
       "location": "Kernel VFS (i_nlink=0, i_count>0 · lsof +L1 관측)",
       "contrast": "일반 삭제는 링크 수와 참조 수가 모두 0이라 즉시 디스크 공간을 반환하지만, 프로세스가 FD를 쥐고 있으면 프로세스 종료나 close() 전까지 공간이 잠깁니다.",
       "related": [
+        "C3-06",
+        "DYN-11",
+        "AUX-09",
         "C3-01",
-        "DYN-01",
         "AUX-03"
-      ]
+      ],
+      "drill": "C3-06"
     },
     "disk_superblock": {
       "name": "온디스크 슈퍼블록",
@@ -2606,9 +2672,13 @@
       "location": "블록 장치 앞부분 (Block Group 0 · 백업 그룹 분산 보관)",
       "contrast": "온디스크 슈퍼블록은 디스크 섹터에 기록된 바이트 포맷이고, VFS struct super_block은 마운트 후 커널 RAM에 올려 사용하는 추상 구조체입니다.",
       "related": [
-        "DYN-02",
-        "LAY-03"
-      ]
+        "LAY-05",
+        "C3-06",
+        "C2-05",
+        "AUX-09",
+        "DYN-02"
+      ],
+      "drill": "LAY-05"
     },
     "block_bitmap": {
       "name": "데이터 블록 비트맵",
@@ -2620,9 +2690,13 @@
       "location": "블록 장치 각 블록 그룹 내부 (고정 메타데이터 블록)",
       "contrast": "블록 비트맵이 꽉 차면 df -h 사용률이 100%가 되어 데이터 쓰기가 실패하고, 아이노드 비트맵이 꽉 차면 df -i가 100%가 되어 새 파일 생성 자체가 실패합니다.",
       "related": [
-        "LAY-03",
-        "C2-01"
-      ]
+        "LAY-05",
+        "AUX-09",
+        "DYN-12",
+        "C2-05",
+        "LAY-03"
+      ],
+      "drill": "LAY-05"
     },
     "inode_bitmap": {
       "name": "아이노드 비트맵",
@@ -2634,9 +2708,12 @@
       "location": "블록 장치 각 블록 그룹 내부 (inode 테이블 직전)",
       "contrast": "아이노드 비트맵은 파일 개수 상한을 결정하는 표이고, 블록 비트맵은 파일이 담을 수 있는 데이터 바이트 총량을 추적하는 표입니다.",
       "related": [
-        "C2-01",
-        "LAY-03"
-      ]
+        "LAY-05",
+        "C3-06",
+        "AUX-09",
+        "C2-05"
+      ],
+      "drill": "LAY-05"
     },
     "inode_table": {
       "name": "온디스크 아이노드 테이블",
@@ -2648,9 +2725,13 @@
       "location": "블록 장치 각 블록 그룹 내부 (inode 번호로 O(1) 인덱싱)",
       "contrast": "ext4는 포맷 시 inode 슬롯 개수가 고정되어 나중에 바꾸기 어렵지만(df -i 주의), XFS는 디스크 여유 블록이 있는 한 동적으로 inode를 추가할 수 있습니다.",
       "related": [
-        "LAY-03",
-        "C2-01"
-      ]
+        "LAY-05",
+        "C3-06",
+        "DYN-11",
+        "AUX-09",
+        "C2-05"
+      ],
+      "drill": "LAY-05"
     },
     "data_blocks": {
       "name": "데이터 블록 영역",
@@ -2662,9 +2743,13 @@
       "location": "블록 장치 각 블록 그룹 후반부 (가장 넓은 영역)",
       "contrast": "메타데이터(슈퍼블록·비트맵·inode 테이블)는 어디에 무엇이 있는지 기록하는 색인이고, 데이터 블록은 사용자가 저장한 실제 문서·이미지·디렉터리 내용입니다.",
       "related": [
-        "LAY-03",
-        "DYN-01"
-      ]
+        "LAY-05",
+        "DYN-11",
+        "DYN-12",
+        "AUX-09",
+        "C2-05"
+      ],
+      "drill": "LAY-05"
     },
     "ext4_extent": {
       "name": "ext4 Extent 트리",
@@ -2676,9 +2761,13 @@
       "location": "디스크 ext4 inode 내부 i_block (필요 시 B+트리 확장)",
       "contrast": "기존 직접·간접 블록 포인터는 블록마다 4바이트 주소를 일일이 적어야 했지만, Extent는 연속된 블록 구간을 시작점과 길이 하나로 묶어 트리를 얕게 유지합니다.",
       "related": [
-        "LAY-03",
-        "C2-01"
-      ]
+        "LAY-05",
+        "DYN-11",
+        "C2-05",
+        "AUX-09",
+        "DYN-12"
+      ],
+      "drill": "LAY-05"
     },
     "crash_inconsistency": {
       "name": "크래시 불일치 (Inconsistency)",
@@ -2690,9 +2779,13 @@
       "location": "비원자적 다중 블록 디스크 쓰기 도중 전원/시스템 장애",
       "contrast": "단일 4KB 섹터 쓰기는 하드웨어로 원자적일 수 있지만, 파일 추가는 비트맵·inode·데이터 세 군데를 동시에 고쳐야 하므로 저널링이나 CoW 같은 트랜잭션 기법이 필수입니다.",
       "related": [
-        "C2-01",
+        "AUX-09",
+        "DYN-12",
+        "LAY-05",
+        "C2-05",
         "DYN-02"
-      ]
+      ],
+      "drill": "AUX-09"
     },
     "fsck_tool": {
       "name": "fsck (전체 스캔 복구)",
@@ -2704,9 +2797,12 @@
       "location": "부팅 초기 initramfs / 언마운트 유지보수 도구 (fsck.*)",
       "contrast": "fsck는 사고 이후 파일시스템 전체를 전수 검사해 땜질(고아 파일을 lost+found로 이동)하는 반면, 저널링은 쓰기 전에 로그를 남겨 수 초 만에 트랜잭션 단위로 복구합니다.",
       "related": [
-        "DYN-02",
-        "C2-01"
-      ]
+        "AUX-09",
+        "LAY-05",
+        "C2-05",
+        "DYN-02"
+      ],
+      "drill": "AUX-09"
     },
     "wal_journal": {
       "name": "WAL 저널 (jbd2 로그)",
@@ -2718,9 +2814,12 @@
       "location": "Kernel jbd2 스레드 · 디스크 저널 영구 영역",
       "contrast": "본 위치(In-place)를 직접 덮어쓰면 중간 정전 시 이전 상태도 잃지만, WAL은 저널 로그를 먼저 남기므로 중단된 트랜잭션은 버리고 커밋된 트랜잭션만 재실행합니다.",
       "related": [
-        "C2-01",
-        "LAY-03"
-      ]
+        "AUX-09",
+        "DYN-12",
+        "LAY-05",
+        "C2-05"
+      ],
+      "drill": "AUX-09"
     },
     "journal_commit": {
       "name": "저널 커밋 (Commit)",
@@ -2732,9 +2831,12 @@
       "location": "Kernel jbd2 커밋 경로 · 디스크 저널 트랜잭션 레코드",
       "contrast": "저널 커밋이 완료되면 논리적으로 파일 변경이 안전하게 확정된 상태이지만, 실제 본 위치(슈퍼블록·inode 테이블) 반영은 체크포인트 단계에서 비동기로 이어집니다.",
       "related": [
-        "C2-01",
+        "AUX-09",
+        "DYN-12",
+        "C2-05",
         "DYN-01"
-      ]
+      ],
+      "drill": "AUX-09"
     },
     "journal_checkpoint": {
       "name": "저널 체크포인트 (Checkpoint)",
@@ -2746,9 +2848,12 @@
       "location": "Kernel jbd2 체크포인트 · 본 파일시스템 메타데이터 위치",
       "contrast": "저널 커밋은 빠른 순차 쓰기로 트랜잭션을 확정하는 단계이고, 체크포인트는 확정된 내용을 원래 분산 위치로 옮겨 저널 링 버퍼를 비우는 정리 단계입니다.",
       "related": [
-        "C2-01",
-        "LAY-03"
-      ]
+        "AUX-09",
+        "DYN-12",
+        "LAY-05",
+        "C2-05"
+      ],
+      "drill": "AUX-09"
     },
     "cow_fs": {
       "name": "CoW 파일시스템 (Btrfs · ZFS)",
@@ -2760,9 +2865,13 @@
       "location": "Btrfs / ZFS 스토리지 풀 · 스냅샷·체크섬 트리",
       "contrast": "WAL 저널링은 본 위치를 고치기 전 로그를 두 번 쓰지만, CoW 파일시스템은 새 블록에 한 번 쓰고 루트 포인터를 바꾸는 대신 쓰기 증폭과 파일 단편화가 생길 수 있습니다.",
       "related": [
+        "AUX-09",
+        "C2-05",
+        "LAY-05",
         "DYN-03",
-        "C2-01"
-      ]
+        "DYN-09"
+      ],
+      "drill": "AUX-09"
     },
     "raid_array": {
       "name": "RAID (다중 디스크 배열)",
@@ -2774,9 +2883,13 @@
       "location": "블록 계층 하단 (mdadm /dev/md* · 다중 물리 디스크)",
       "contrast": "RAID는 물리 디스크 고장에 대비해 블록 레벨 중복성과 병렬 I/O를 제공하지만, 실수로 파일을 rm하거나 파일시스템이 논리적으로 손상되는 것은 막지 못하므로 백업을 대체할 수 없습니다.",
       "related": [
+        "AUX-10",
+        "C2-05",
+        "AUX-09",
         "C1-01",
         "C2-01"
-      ]
+      ],
+      "drill": "AUX-10"
     },
     "lvm_layer": {
       "name": "LVM (논리 볼륨 관리자)",
@@ -2788,9 +2901,13 @@
       "location": "Kernel Device Mapper (drivers/md/ · /dev/mapper/*)",
       "contrast": "고정 파티션 테이블은 인접한 빈 섹터가 없으면 확장이 막히지만, LVM은 물리 블록을 논리 익스텐트로 매핑해 비연속 공간이나 새 디스크를 즉시 합쳐 늘릴 수 있습니다.",
       "related": [
+        "AUX-10",
+        "C2-05",
+        "LAY-05",
         "DYN-02",
         "C2-01"
-      ]
+      ],
+      "drill": "AUX-10"
     },
     "procfs_vfs": {
       "name": "procfs (/proc 가상 FS)",
@@ -2802,10 +2919,13 @@
       "location": "VFS 마운트 /proc (fs/proc/ · 디스크 점유 0바이트)",
       "contrast": "일반 ext4 파일은 디스크에 기록된 정적 바이트를 읽어 오지만, procfs 파일은 읽는 즉시 커널 메모리 구조체를 동적 조회해 텍스트로 생성합니다.",
       "related": [
+        "AUX-10",
+        "C2-05",
+        "C3-06",
         "LAY-01",
-        "C3-01",
-        "DYN-01"
-      ]
+        "C3-01"
+      ],
+      "drill": "AUX-10"
     },
     "sysfs_vfs": {
       "name": "sysfs (/sys 가상 FS)",
@@ -2817,9 +2937,12 @@
       "location": "VFS 마운트 /sys (fs/sysfs/ · 장치·드라이버·cgroup)",
       "contrast": "procfs가 주로 실행 중인 프로세스별 상태와 전역 통계(/proc/<pid>/*)를 담당한다면, sysfs는 시스템 장치 토폴로지와 드라이버·cgroup 제어 인터페이스에 집중합니다.",
       "related": [
+        "AUX-10",
+        "C2-05",
         "DYN-02",
         "C2-01"
-      ]
+      ],
+      "drill": "AUX-10"
     },
     "tmpfs_vfs": {
       "name": "tmpfs (메모리 파일시스템)",
@@ -2831,10 +2954,13 @@
       "location": "VFS 마운트 /dev/shm · /run (RAM 페이지 캐시 + 스왑)",
       "contrast": "구형 ramfs는 크기 제한 없이 OOM까지 RAM을 채우고 스왑도 못 쓰지만, tmpfs는 size= 한도를 강제할 수 있고 메모리 압박 시 스왑으로 대피할 수 있습니다.",
       "related": [
+        "AUX-10",
+        "C2-05",
         "AUX-03",
         "LAY-03",
-        "C2-01"
-      ]
+        "DYN-11"
+      ],
+      "drill": "AUX-10"
     },
     "dirty_page": {
       "name": "더티 페이지 (Dirty Page)",
@@ -2846,10 +2972,14 @@
       "location": "Kernel 페이지 캐시 (PG_dirty 플래그 · /proc/meminfo Dirty)",
       "contrast": "클린(Clean) 페이지 캐시는 디스크와 내용이 같아 메모리 부족 시 즉시 버릴 수 있지만, 더티 페이지는 반드시 디스크에 플러시한 뒤에야 회수할 수 있습니다.",
       "related": [
-        "LAY-03",
-        "DYN-01",
-        "C2-01"
-      ]
+        "DYN-12",
+        "AUX-09",
+        "DYN-11",
+        "LAY-05",
+        "C2-05",
+        "DYN-10"
+      ],
+      "drill": "DYN-12"
     },
     "fsync_flush": {
       "name": "fsync() 영속화 동기화",
@@ -2861,10 +2991,13 @@
       "location": "User→Kernel 경계 (sys_fsync → 블록 계층 플러시)",
       "contrast": "fsync()는 데이터 블록뿐 아니라 파일 크기·타임스탬프 같은 메타데이터까지 모두 동기화하고, fdatasync()는 크기 변경이 없으면 메타데이터 쓰기를 생략해 더 빠릅니다.",
       "related": [
-        "DYN-01",
-        "LAY-03",
-        "C2-01"
-      ]
+        "DYN-12",
+        "AUX-09",
+        "C2-05",
+        "LAY-05",
+        "DYN-01"
+      ],
+      "drill": "DYN-12"
     },
     "direct_io": {
       "name": "O_DIRECT (직접 I/O)",
@@ -2876,10 +3009,13 @@
       "location": "open(O_DIRECT) → VFS → 블록 계층 bio 직접 매핑",
       "contrast": "일반 버퍼 I/O는 커널 페이지 캐시가 선읽기와 쓰기 병합을 자동으로 처리해 주지만, O_DIRECT는 이중 캐싱과 CPU 메모리 복사를 피하는 대신 정렬과 캐싱 책임을 앱에 넘깁니다.",
       "related": [
+        "DYN-12",
+        "C2-05",
+        "DYN-11",
         "LAY-03",
-        "DYN-01",
         "C2-01"
-      ]
+      ],
+      "drill": "DYN-12"
     }
   }
 }

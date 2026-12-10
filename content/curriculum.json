@@ -17,6 +17,10 @@
     {
       "id": "p4",
       "title": "4. 가상 메모리 · 주소 변환 · 페이징"
+    },
+    {
+      "id": "p5",
+      "title": "5. 영속성 · 파일시스템 · 스토리지 스택"
     }
   ],
   "order": [
@@ -51,7 +55,14 @@
     "DYN-09",
     "AUX-08",
     "C3-05",
-    "DYN-10"
+    "DYN-10",
+    "C2-05",
+    "C3-06",
+    "LAY-05",
+    "DYN-11",
+    "DYN-12",
+    "AUX-09",
+    "AUX-10"
   ],
   "nav": {
     "kernel": "C2-01",
@@ -151,7 +162,43 @@
     "mesi_proto": "AUX-06",
     "false_sharing": "AUX-06",
     "store_buffer": "AUX-06",
-    "mem_barrier": "AUX-06"
+    "mem_barrier": "AUX-06",
+    "vfs": "C2-05",
+    "posix_file_api": "C3-06",
+    "ext4_xfs": "C2-05",
+    "block_layer": "C2-05",
+    "io_scheduler": "C2-05",
+    "nvme_driver": "C2-05",
+    "block_device": "AUX-10",
+    "fd_table": "DYN-11",
+    "open_file_table": "C3-06",
+    "vfs_dentry": "C3-06",
+    "vfs_inode": "C3-06",
+    "vfs_superblock": "LAY-05",
+    "hard_link": "C3-06",
+    "sym_link": "C3-06",
+    "deleted_open_fd": "C3-06",
+    "disk_superblock": "LAY-05",
+    "block_bitmap": "LAY-05",
+    "inode_bitmap": "LAY-05",
+    "inode_table": "LAY-05",
+    "data_blocks": "LAY-05",
+    "ext4_extent": "LAY-05",
+    "page_cache": "DYN-11",
+    "dirty_page": "DYN-12",
+    "fsync_flush": "DYN-12",
+    "direct_io": "DYN-12",
+    "crash_inconsistency": "AUX-09",
+    "fsck_tool": "AUX-09",
+    "wal_journal": "AUX-09",
+    "journal_commit": "AUX-09",
+    "journal_checkpoint": "AUX-09",
+    "cow_fs": "AUX-09",
+    "raid_array": "AUX-10",
+    "lvm_layer": "AUX-10",
+    "procfs_vfs": "AUX-10",
+    "sysfs_vfs": "AUX-10",
+    "tmpfs_vfs": "AUX-10"
   },
   "parentMap": {
     "LAY-02": "C1-01",
@@ -183,7 +230,14 @@
     "DYN-09": "C2-04",
     "AUX-08": "C2-04",
     "C3-05": "C2-04",
-    "DYN-10": "C2-04"
+    "DYN-10": "C2-04",
+    "C2-05": "C2-01",
+    "C3-06": "C2-05",
+    "LAY-05": "C2-05",
+    "DYN-11": "C3-06",
+    "DYN-12": "C2-05",
+    "AUX-09": "C2-05",
+    "AUX-10": "C2-05"
   },
   "layerSets": {
     "LAY": [
@@ -202,6 +256,10 @@
       [
         "LAY-04",
         "가상 주소 공간"
+      ],
+      [
+        "LAY-05",
+        "디스크 레이아웃"
       ]
     ]
   }
