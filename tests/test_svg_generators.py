@@ -261,6 +261,120 @@ class TestSvgGenerators(unittest.TestCase):
         self.assertEqual(len(geom["boxes"]), 1)
         self.assertIn('data-node="empty"', svg)
 
+    def test_render_layout_same_column_route_and_label_pills(self):
+        import re
+
+        base_cols = [
+            {
+                "id": "c1",
+                "title": "가상 주소 공간",
+                "tone": "blue",
+                "slots": [
+                    {"id": "s1", "label": "스택 영역", "sub": "아래로 성장", "tone": "green"},
+                    {"id": "s2", "label": "매핑 영역", "sub": "공유 라이브러리", "tone": "purple"},
+                    {"id": "s3", "label": "힙 영역", "sub": "위로 성장", "tone": "amber"},
+                ],
+            }
+        ]
+        no_route_view = {
+            "id": "LAY-04",
+            "typ": "layout",
+            "template": "memory-map",
+            "title": "단일 컬럼",
+            "subtitle": "경로 없음",
+            "columns": base_cols,
+            "routes": [],
+        }
+        _, no_route_geom = svg_layout.render_layout(no_route_view, self.elements)
+
+        same_col_view = {
+            **no_route_view,
+            "subtitle": "동일 컬럼 경로",
+            "routes": [
+                {"id": "r0", "fromSlot": "s1", "toSlot": "s3", "label": "가상 공간 대치", "kindCode": "O"}
+            ],
+        }
+        svg, geom = svg_layout.render_layout(same_col_view, self.elements)
+        root = ET.fromstring(svg)
+
+        # Single (rightmost) column same-column route expands width by 76
+        self.assertEqual(geom["width"], no_route_geom["width"] + 76)
+
+        slot_s1 = next(b for b in geom["boxes"] if b["id"] == "s1")
+        slot_right = slot_s1["x"] + slot_s1["w"]
+        slot_center_x = slot_s1["x"] + slot_s1["w"] / 2.0
+
+        route_g = next((el for el in root.iter() if el.attrib.get("data-route") == "0"), None)
+        self.assertIsNotNone(route_g)
+        children = list(route_g)
+        visible_path = next(
+            ch for ch in children if ch.tag.endswith("path") and ch.attrib.get("class") != "hit"
+        )
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", visible_path.attrib["d"])]
+        # Expect M x1 y1 C rx y1 rx y2 x2 y2 -> 8 coordinates
+        self.assertEqual(len(nums), 8)
+        x_coords = [nums[0], nums[2], nums[4], nums[6]]
+        self.assertTrue(all(x >= slot_right for x in x_coords), f"Route crossed inside slot: {x_coords}")
+        self.assertGreater(nums[2], slot_right, "Cubic control point must route outside right side of slot")
+        self.assertNotAlmostEqual(nums[2], slot_center_x, delta=5.0)
+        self.assertTrue(all(x <= geom["width"] for x in x_coords))
+
+        pill_rect = next((ch for ch in children if ch.tag.endswith("rect")), None)
+        self.assertIsNotNone(pill_rect, "Route label must have a background pill <rect>")
+        self.assertEqual(pill_rect.attrib.get("fill"), "#ffffff")
+        self.assertEqual(pill_rect.attrib.get("fill-opacity"), "0.92")
+        px = float(pill_rect.attrib["x"])
+        py = float(pill_rect.attrib["y"])
+        pw = float(pill_rect.attrib["width"])
+        ph = float(pill_rect.attrib["height"])
+        self.assertGreaterEqual(px, slot_right)
+        self.assertLessEqual(px + pw, geom["width"])
+        self.assertGreaterEqual(py, 0.0)
+        self.assertLessEqual(py + ph, geom["height"])
+        # Pill must precede text in DOM order so text renders on top
+        text_idx = next(i for i, ch in enumerate(children) if ch.tag.endswith("text"))
+        rect_idx = next(i for i, ch in enumerate(children) if ch.tag.endswith("rect"))
+        self.assertLess(rect_idx, text_idx)
+
+        # Two-column layout: col_gap expands from 22 to 36 when routes exist, and all route labels have pills
+        two_cols = [
+            base_cols[0],
+            {
+                "id": "c2",
+                "title": "물리 프레임",
+                "tone": "slate",
+                "slots": [
+                    {"id": "p1", "label": "프레임 A", "sub": "4KB", "tone": "blue"},
+                    {"id": "p2", "label": "프레임 B", "sub": "4KB", "tone": "blue"},
+                ],
+            },
+        ]
+        _, two_no_routes = svg_layout.render_layout(
+            {"id": "L2-A", "typ": "layout", "template": "memory-map", "columns": two_cols, "routes": []},
+            self.elements,
+        )
+        cross_svg, two_cross = svg_layout.render_layout(
+            {
+                "id": "L2-B",
+                "typ": "layout",
+                "template": "memory-map",
+                "columns": two_cols,
+                "routes": [
+                    {"id": "rc", "fromSlot": "s1", "toSlot": "p1", "label": "페이지 매핑", "kindCode": "O"},
+                    {"id": "rs", "fromSlot": "s1", "toSlot": "s3", "label": "내부 성장", "kindCode": "A"},
+                ],
+            },
+            self.elements,
+        )
+        self.assertEqual(two_cross["width"] - two_no_routes["width"], 14)
+        cross_root = ET.fromstring(cross_svg)
+        for ridx in ("0", "1"):
+            rg = next(el for el in cross_root.iter() if el.attrib.get("data-route") == ridx)
+            prect = next((ch for ch in rg if ch.tag.endswith("rect")), None)
+            self.assertIsNotNone(prect)
+            self.assertEqual(prect.attrib.get("fill"), "#ffffff")
+            self.assertEqual(prect.attrib.get("fill-opacity"), "0.92")
+
 
 if __name__ == "__main__":
     unittest.main()

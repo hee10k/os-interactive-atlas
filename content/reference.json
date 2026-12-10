@@ -64,7 +64,32 @@
     "False Sharing": "서로 다른 스레드가 독립된 변수를 각자 수정하지만 두 변수가 우연히 같은 64바이트 캐시 라인에 인접 배치되어 코어 간 캐시 무효화가 반복되는 성능 저하 현상입니다.",
     "Memory Barrier": "컴파일러 최적화와 CPU 스토어 버퍼·무효화 큐로 인한 메모리 읽기·쓰기 순서 재배치를 차단해 멀티코어 간 가시성 순서를 강제하는 하드웨어·언어 경계입니다.",
     "EEVDF": "Earliest Eligible Virtual Deadline First의 약자로 Linux 6.6부터 도입되어 적격성(lag)과 가상 마감 시각(slice)을 함께 고려해 지연 민감 작업의 응답성을 높인 스케줄러입니다.",
-    "RWLock": "Reader-Writer Lock의 약자로 여러 읽기 스레드의 동시 접근은 허용하되 쓰기 스레드만 단독 배타 잠금을 거는 읽기 위주 워크로드용 동기화 락입니다."
+    "RWLock": "Reader-Writer Lock의 약자로 여러 읽기 스레드의 동시 접근은 허용하되 쓰기 스레드만 단독 배타 잠금을 거는 읽기 위주 워크로드용 동기화 락입니다.",
+    "ASLR": "Address Space Layout Randomization의 약자로 프로세스 실행마다 스택, 힙, 공유 라이브러리, PIE 코드의 가상 시작 주소를 무작위화해 메모리 공격을 방어하는 기법입니다.",
+    "VMA": "Virtual Memory Area(vm_area_struct)의 약자로 프로세스의 가상 주소 공간에서 동일한 권한과 매핑 대상을 공유하는 연속 메모리 구간을 관리하는 커널 구조체입니다.",
+    "세그먼테이션": "프로세스의 가상 주소 공간을 코드, 데이터, 힙, 스택 같은 논리적 가변 크기 구획으로 나누어 각각 독립된 기준 주소와 권한을 부여하는 메모리 기법입니다.",
+    "페이징": "가상 주소 공간과 물리 RAM을 4KB 등 고정 크기 단위(페이지와 프레임)로 분할해 비연속 물리 프레임에도 자유롭게 매핑함으로써 외부 단편화를 없애는 기법입니다.",
+    "외부 단편화": "전체 남은 물리 메모리 용량은 충분하지만 가변 크기 할당과 해제가 반복되면서 빈 공간이 잘게 흩어져 큰 연속 메모리 요청을 채우지 못하는 현상입니다.",
+    "내부 단편화": "고정 크기 페이지나 슬랩 블록 단위로 메모리를 배정한 결과, 실제 요청한 크기보다 남는 자투리 공간이 할당 블록 내부에서 사용되지 못하고 낭비되는 현상입니다.",
+    "Huge Pages": "기본 4KB 대신 2MB나 1GB 단위의 대형 페이지를 사용해 다단계 페이지 테이블 탐색 비용을 줄이고 CPU TLB 캐시의 주소 커버리지를 크게 넓히는 기능입니다.",
+    "Minor Page Fault": "접근하려는 가상 주소에 대한 페이지가 이미 RAM의 페이지 캐시나 0 페이지·CoW 복제로 디스크 I/O 없이 즉시 매핑될 수 있을 때 발생하는 경량 페이지 폴트입니다.",
+    "Major Page Fault": "접근하려는 가상 주소의 데이터가 현재 RAM에 없어 스왑 공간이나 디스크 파일에서 스토리지 I/O를 수행해 읽어 와야 해결되는 고비용 페이지 폴트입니다.",
+    "Demand Paging": "프로세스가 malloc()이나 mmap()으로 메모리를 예약할 때 즉시 물리 프레임을 할당하지 않고, 실제로 그 주소를 처음 읽거나 쓸 때 페이지 폴트로 할당하는 지연 기법입니다.",
+    "스래싱": "실행 중인 프로세스들의 Working Set 합이 물리 RAM을 초과해 실제 연산보다 페이지를 스왑에서 내보내고 다시 불러오는 디스크 I/O에 매달려 성능이 급락하는 현상입니다.",
+    "Working Set": "특정 실행 시간 창 동안 프로세스가 페이지 폴트 폭주 없이 원활하게 실행되기 위해 RAM에 상주해야 하는 활성 참조 페이지들의 집합입니다.",
+    "Buddy Allocator": "전체 물리 RAM 프레임을 2의 거듭제곱(4KB~4MB) 크기 블록으로 관리하며 분할과 인접 버디 병합을 통해 외부 단편화를 억제하는 Linux 커널 페이지 할당기입니다.",
+    "Slab/Slub": "버디 할당기로부터 받은 4KB 물리 페이지를 task_struct, inode, dentry 같은 소형 커널 구조체 크기로 잘라 캐싱·재사용하는 커널 객체 할당기입니다.",
+    "kswapd": "가용 물리 메모리 프레임이 커널 워터마크 아래로 내려가면 깨어나 오래 참조되지 않은 페이지 캐시와 익명 페이지를 비동기로 회수하는 커널 스레드입니다.",
+    "하드 링크": "서로 다른 디렉터리 엔트리(이름)가 파일시스템 내에서 완전히 동일한 inode 번호를 직접 가리키도록 연결해 원본을 지워도 링크 카운트가 남아 데이터가 유지되는 링크입니다.",
+    "심볼릭 링크": "원본 파일의 경로 문자열을 내용으로 저장하는 별도 inode를 생성해 다른 파티션이나 디렉터리도 참조할 수 있지만 원본이 사라지면 깨지는 링크입니다.",
+    "Extent": "ext4나 XFS에서 수많은 4KB 블록 번호를 일일이 나열하는 대신 시작 물리 블록 번호와 연속 길이만으로 대용량 연속 구간을 간결하게 매핑하는 구조입니다.",
+    "Dirty Page": "응용 프로그램의 write() 호출로 RAM 페이지 캐시의 내용은 수정되었지만 아직 백업 디스크 블록으로 플러시되지 않아 회수 전 기록이 필요한 페이지입니다.",
+    "Read-ahead": "응용 프로그램이 파일을 순차적으로 읽는 패턴을 커널이 감지하고 요청된 블록 뒤의 연속 블록들을 미리 RAM 페이지 캐시로 선인출해 읽기 지연을 숨기는 기법입니다.",
+    "저널링": "디스크의 비트맵이나 inode 본 위치를 덮어쓰기 전에 변경 내역을 순차 저널 로그(WAL)에 먼저 기록해 비정상 전원 차단 후에도 수 초 만에 파일시스템 일관성을 복구하는 기법입니다.",
+    "O_DIRECT": "파일을 열 때 커널 페이지 캐시 복사를 우회하고 사용자 버퍼와 스토리지 장치 사이에 DMA로 직접 블록을 전송하도록 지정하는 Linux open() 플래그입니다.",
+    "RAID": "여러 물리 디스크를 묶어 스트라이핑으로 I/O 성능을 높이거나(RAID 0), 미러링(RAID 1)과 패리티(RAID 5/6)로 디스크 장애에 대비하는 블록 레벨 다중 디스크 배열 기술입니다.",
+    "LVM": "Logical Volume Manager의 약자로 물리 디스크 파티션(PV)을 볼륨 그룹(VG)으로 묶고 논리 볼륨(LV)을 동적으로 할당해 온라인 용량 확장과 스냅샷을 제공하는 계층입니다.",
+    "tmpfs": "블록 디스크를 쓰지 않고 RAM 페이지 캐시와 필요 시 스왑 공간에만 데이터를 보관해 초고속 임시 파일 저장소와 POSIX 공유 메모리를 제공하는 가상 파일시스템입니다."
   },
   "diagTables": [
     {
@@ -531,6 +556,66 @@
     "kernel_locking": [
       "Linux Kernel 락 유형 및 규칙 문서 (docs.kernel.org)",
       "https://docs.kernel.org/locking/locktypes.html"
+    ],
+    "man_mmap": [
+      "Linux mmap(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/mmap.2.html"
+    ],
+    "man_pmap": [
+      "Linux pmap(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/pmap.1.html"
+    ],
+    "man_free": [
+      "Linux free(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/free.1.html"
+    ],
+    "man_slabtop": [
+      "Linux slabtop(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/slabtop.1.html"
+    ],
+    "man_open": [
+      "Linux open(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/open.2.html"
+    ],
+    "man_fsync": [
+      "Linux fsync(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/fsync.2.html"
+    ],
+    "man_stat": [
+      "Linux stat(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/stat.1.html"
+    ],
+    "man_df": [
+      "Linux df(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/df.1.html"
+    ],
+    "man_du": [
+      "Linux du(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/du.1.html"
+    ],
+    "man_ln": [
+      "Linux ln(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/ln.1.html"
+    ],
+    "kernel_mm": [
+      "Linux Kernel 메모리 관리 개념 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/admin-guide/mm/concepts.html"
+    ],
+    "kernel_oom": [
+      "Linux Kernel OOM 처리 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/mm/oom.html"
+    ],
+    "kernel_vfs": [
+      "Linux Kernel VFS 개요 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/filesystems/vfs.html"
+    ],
+    "kernel_ext4": [
+      "Linux Kernel ext4 구조 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/filesystems/ext4/index.html"
+    ],
+    "kernel_block": [
+      "Linux Kernel 블록 계층 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/block/index.html"
     ]
   },
   "searchAliases": {
@@ -576,7 +661,10 @@
       "가상 메모리",
       "주기억장치 RAM",
       "MMU",
-      "LAY-03"
+      "LAY-03",
+      "Buddy Allocator (버디 할당기)",
+      "Slab / Slub 할당기",
+      "Working Set"
     ],
     "권한": [
       "User Mode",
@@ -601,13 +689,19 @@
       "NVMe SSD",
       "VFS · 파일시스템",
       "페이지 캐시",
-      "LAY-03"
+      "LAY-03",
+      "블록 디바이스 (/dev/nvme0n1)",
+      "RAID",
+      "LVM"
     ],
     "파일": [
       "VFS",
       "inode",
       "페이지 캐시",
-      "DYN-01"
+      "DYN-01",
+      "하드 링크 (Hard Link)",
+      "심볼릭 링크 (Symbolic Link)",
+      "열린 파일 객체 (struct file)"
     ],
     "진단": [
       "장애 진단 표",
@@ -647,7 +741,10 @@
     "가상메모리": [
       "가상 메모리",
       "가상 메모리 관리자",
-      "MMU"
+      "MMU",
+      "VMA (vm_area_struct)",
+      "ASLR (주소 배치 난수화)",
+      "페이징"
     ],
     "페이지캐시": [
       "페이지 캐시",
@@ -821,6 +918,138 @@
       "vruntime (가상 실행 시간)",
       "CFS · EEVDF 스케줄러",
       "C3-02"
+    ],
+    "페이징": [
+      "페이징 (4KB 고정 페이지)",
+      "Demand Paging",
+      "Huge Pages",
+      "MMU"
+    ],
+    "페이지테이블": [
+      "PML4 / PGD (1단계 루트)",
+      "PDPT / PUD (2단계 테이블)",
+      "PD / PMD (3단계 테이블)",
+      "PTE (페이지 테이블 엔트리)",
+      "CR3 레지스터 (PGD 기준)"
+    ],
+    "페이지폴트": [
+      "페이지 폴트",
+      "페이지 폴트 핸들러",
+      "Minor Page Fault",
+      "Major Page Fault"
+    ],
+    "단편화": [
+      "외부 단편화 (External)",
+      "내부 단편화 (Internal)",
+      "가용 공간 리스트 (Free List)"
+    ],
+    "스왑": [
+      "스왑 공간 (Swap Space)",
+      "kswapd 회수 데몬",
+      "스래싱 (Thrashing)"
+    ],
+    "스래싱": [
+      "스래싱 (Thrashing)",
+      "작업 집합 (Working Set)",
+      "스왑 공간 (Swap Space)"
+    ],
+    "버디": [
+      "Buddy Allocator (버디 할당기)",
+      "order별 프리 리스트"
+    ],
+    "슬랩": [
+      "Slab / Slub 할당기",
+      "kmem_cache 슬랩 캐시",
+      "kmalloc() 커널 할당 API"
+    ],
+    "파일시스템": [
+      "구체 파일시스템 (ext4 · XFS)",
+      "VFS · 파일시스템",
+      "CoW 파일시스템 (Btrfs · ZFS)"
+    ],
+    "아이노드": [
+      "inode",
+      "VFS 아이노드 (struct inode)",
+      "온디스크 아이노드 테이블",
+      "아이노드 비트맵"
+    ],
+    "덴트리": [
+      "dentry",
+      "디렉터리 엔트리 (dentry)"
+    ],
+    "슈퍼블록": [
+      "VFS 슈퍼블록 (super_block)",
+      "온디스크 슈퍼블록"
+    ],
+    "하드링크": [
+      "하드 링크 (Hard Link)",
+      "VFS 아이노드 (struct inode)"
+    ],
+    "심볼릭링크": [
+      "심볼릭 링크 (Symbolic Link)",
+      "디렉터리 엔트리 (dentry)"
+    ],
+    "저널링": [
+      "WAL 저널 (jbd2 로그)",
+      "저널 커밋 (Commit)",
+      "저널 체크포인트 (Checkpoint)",
+      "크래시 불일치 (Inconsistency)"
+    ],
+    "블록레이어": [
+      "Linux 블록 계층 (blk-mq)",
+      "I/O 스케줄러 (mq-deadline·BFQ)",
+      "NVMe 장치 드라이버",
+      "블록 디바이스 (/dev/nvme0n1)"
+    ],
+    "레이드": [
+      "RAID (다중 디스크 배열)",
+      "LVM (논리 볼륨 관리자)"
+    ],
+    "논리볼륨": [
+      "LVM (논리 볼륨 관리자)",
+      "RAID (다중 디스크 배열)"
+    ],
+    "익스텐트": [
+      "ext4 Extent 트리",
+      "데이터 블록 영역"
+    ],
+    "더티페이지": [
+      "더티 페이지 (Dirty Page)",
+      "fsync() 영속화 동기화",
+      "OS 페이지 캐시"
+    ],
+    "직접IO": [
+      "O_DIRECT (직접 I/O)",
+      "OS 페이지 캐시"
+    ],
+    "가상파일시스템": [
+      "procfs (/proc 가상 FS)",
+      "sysfs (/sys 가상 FS)",
+      "tmpfs (메모리 파일시스템)",
+      "VFS · 파일시스템"
+    ],
+    "메모리교체": [
+      "OPT (최적 교체 알고리즘)",
+      "FIFO 교체 (Belady 이상)",
+      "LRU (최근 최소 사용 교체)",
+      "Clock (Second-Chance)",
+      "Linux Active / Inactive LRU"
+    ],
+    "동적할당": [
+      "힙 영역 (Heap)",
+      "mmap · 공유 라이브러리 영역",
+      "kmalloc() 커널 할당 API",
+      "vmalloc() 커널 할당 API"
+    ],
+    "주소변환": [
+      "MMU",
+      "TLB (변환 색인 버퍼)",
+      "하드웨어 페이지 워커",
+      "CR3 레지스터 (PGD 기준)"
+    ],
+    "오옴": [
+      "OOM Killer",
+      "kswapd 회수 데몬"
     ]
   }
 }
