@@ -89,7 +89,38 @@
     "O_DIRECT": "파일을 열 때 커널 페이지 캐시 복사를 우회하고 사용자 버퍼와 스토리지 장치 사이에 DMA로 직접 블록을 전송하도록 지정하는 Linux open() 플래그입니다.",
     "RAID": "여러 물리 디스크를 묶어 스트라이핑으로 I/O 성능을 높이거나(RAID 0), 미러링(RAID 1)과 패리티(RAID 5/6)로 디스크 장애에 대비하는 블록 레벨 다중 디스크 배열 기술입니다.",
     "LVM": "Logical Volume Manager의 약자로 물리 디스크 파티션(PV)을 볼륨 그룹(VG)으로 묶고 논리 볼륨(LV)을 동적으로 할당해 온라인 용량 확장과 스냅샷을 제공하는 계층입니다.",
-    "tmpfs": "블록 디스크를 쓰지 않고 RAM 페이지 캐시와 필요 시 스왑 공간에만 데이터를 보관해 초고속 임시 파일 저장소와 POSIX 공유 메모리를 제공하는 가상 파일시스템입니다."
+    "tmpfs": "블록 디스크를 쓰지 않고 RAM 페이지 캐시와 필요 시 스왑 공간에만 데이터를 보관해 초고속 임시 파일 저장소와 POSIX 공유 메모리를 제공하는 가상 파일시스템입니다.",
+    "MMIO": "주변장치의 제어·상태 레지스터를 CPU 물리 메모리 주소 공간에 매핑해 일반 메모리 읽기·쓰기 명령으로 장치를 제어하는 Memory-Mapped I/O 방식입니다.",
+    "SoftIRQ": "하드웨어 인터럽트(Top Half)가 최소 작업만 마치고 복귀한 뒤, 네트워크 패킷 처리(NET_RX)나 블록 I/O 완료 같은 무거운 작업을 지연 처리하는 커널 후반부 메커니즘입니다.",
+    "NAPI": "초고속 네트워크 트래픽 유입 시 패킷마다 발생하는 인터럽트 폭주(Livelock)를 막기 위해, 첫 IRQ에서 인터럽트를 끄고 SoftIRQ 폴링 루프로 일괄 수거하는 Linux 네트워크 기법입니다.",
+    "io_uring": "커널과 사용자 공간이 mmap으로 공유하는 제출 큐(SQ)와 완료 큐(CQ) 링 버퍼를 사용해 시스템 콜 호출을 최소화하며 비동기 I/O를 처리하는 Linux 인터페이스입니다.",
+    "Edge-Triggered": "epoll의 EPOLLET 모드처럼 소켓 버퍼에 새 데이터가 도착해 상태가 바뀐 순간에만 단 한 번 이벤트를 통지하는 방식으로, EAGAIN이 나올 때까지 끝까지 읽어야 합니다.",
+    "Level-Triggered": "epoll의 기본 통지 모드로, 소켓 수신 버퍼에 읽을 데이터가 남아 있는 동안에는 다음 epoll_wait() 호출에서도 계속 준비 이벤트를 반환합니다.",
+    "sk_buff": "Linux 커널 네트워크 스택 전 계층에서 패킷 데이터와 프로토콜 헤더를 복사 없이 앞뒤 포인터 이동만으로 조립·해제하는 핵심 소켓 버퍼 구조체입니다.",
+    "sendfile": "사용자 공간 버퍼로의 복사를 생략하고 커널 페이지 캐시의 파일 데이터를 커널 내부에서 소켓 버퍼와 DMA로 직접 전송하는 Zero-Copy 시스템 콜입니다.",
+    "Linux Capabilities": "단일 root(UID 0)가 가진 전권을 CAP_NET_BIND_SERVICE, CAP_SYS_PTRACE 등 세분화된 개별 특권 비트로 쪼개어 최소 권한 원칙을 구현하는 Linux 보안 모델입니다.",
+    "seccomp": "프로세스가 호출할 수 있는 시스템 콜 번호와 인자를 커널 진입 직후 BPF 필터로 검사해 허용·거부(EPERM)·종료(SIGSYS)하는 시스템 콜 샌드박스 기능입니다.",
+    "LSM": "Linux Security Modules의 약자로 SELinux와 AppArmor 같은 강제 접근 제어(MAC) 정책이 VFS·소켓·프로세스 커널 훅에 연결되도록 하는 보안 프레임워크입니다.",
+    "OverlayFS": "읽기 전용 하위 이미지 계층(lowerdir) 위에 쓰기 가능한 상위 계층(upperdir)을 겹쳐 컨테이너 루트 파일시스템을 구성하는 Linux 유니온 파일시스템입니다.",
+    "Hypervisor": "물리 CPU, 메모리, 디스크, NIC를 가상화해 여러 독립된 게스트 OS(가상머신)가 각자 전용 하드웨어 위에서 실행되도록 관리하는 VMM 계층입니다.",
+    "KVM": "Linux 커널에 내장되어 Intel VT-x/AMD-V와 EPT 하드웨어 가상화를 가속하고, 각 vCPU를 호스트의 스케줄러 스레드로 실행하는 커널 가상화 모듈(/dev/kvm)입니다.",
+    "VM Exit": "VMX Non-Root 모드에서 실행 중이던 게스트 OS가 물리 I/O나 제어 레지스터 수정 등 특권 작업을 만났을 때 CPU가 제어권을 호스트 하이퍼바이저로 넘기는 전환입니다.",
+    "EPT": "Extended Page Tables의 약자로 게스트 가상 주소(GVA)→게스트 물리 주소(GPA)→호스트 물리 주소(HPA)로의 2차원 주소 변환을 CPU MMU가 하드웨어로 가속하는 기능입니다.",
+    "투기적 실행": "분기 예측이나 권한 검사 결과를 기다리지 않고 CPU 파이프라인이 명령어를 미리 실행한 뒤 예측 실패 시 아키텍처 상태만 되돌리는 기법으로, 캐시 흔적이 남아 부채널 위험이 생깁니다.",
+    "KPTI": "Meltdown 취약점을 방어하기 위해 User Mode 실행 중 페이지 테이블에서 커널 영역 매핑을 제거하고 시스템 콜 진입 시에만 커널 페이지 테이블로 전환하는 격리 기법입니다.",
+    "USE 방법론": "브렌든 그레그가 정립한 체계적 성능 분석 프레임워크로, CPU·RAM·디스크·NIC 등 모든 자원의 사용률(Utilization), 포화도(Saturation), 오류(Errors)를 순차 점검합니다.",
+    "Load Average": "최근 1·5·15분 동안 CPU 실행 대기(R) 태스크와 디스크·NFS I/O 완료를 기다리는 인터럽트 불가 대기(D) 태스크 수의 지수 이동 평균을 나타냅니다.",
+    "D 상태": "디스크 I/O나 NFS 응답을 기다리는 동안 데이터 일관성을 지키기 위해 시그널(SIGKILL 포함)에 반응하지 않고 멈추는 TASK_UNINTERRUPTIBLE 상태입니다.",
+    "wchan": "스레드가 현재 수면 상태(S 또는 D)로 대기 중인 커널 내부 함수 이름을 /proc/<pid>/wchan이나 ps -o wchan으로 조회해 정체 원인을 가려내는 관측 지표입니다.",
+    "perf": "CPU 하드웨어 성능 카운터(PMU)와 커널 이벤트를 낮은 오버헤드로 샘플링해 사용자·커널 함수를 아우르는 CPU 병목과 캐시 미스를 분석하는 Linux 프로파일러입니다.",
+    "Flame Graph": "perf나 eBPF로 모은 호출 스택 샘플을 합산해 가로 막대 너비로 CPU 점유율을, 세로 높이로 호출 깊이를 시각화하는 성능 분석 그래프입니다.",
+    "eBPF": "커널 안전 검증기(Verifier)를 통과한 바이트코드를 커널 내부 JIT로 실행해 패킷 필터링, 시스템 콜 감시, 저부하 성능 추적을 커널 수정 없이 수행하는 기술입니다.",
+    "SUID": "Set-UID 비트가 설정된 실행 파일을 실행할 때 호출자 대신 파일 소유자(주로 root)의 유효 UID로 권한이 승격되는 전통적 Unix 실행 모드입니다.",
+    "Meltdown": "투기적 실행과 CPU 권한 검사 지연 사이의 틈을 이용해 사용자 공간 프로세스가 커널 메모리 내용을 캐시 부채널로 읽어 내는 하드웨어 보안 취약점입니다.",
+    "Spectre": "CPU 분기 예측기를 의도적으로 오도해 정상 코드 경로 밖의 데이터를 투기적으로 읽게 만들고 캐시 타이밍 차이로 비밀을 추론하는 취약점 계열입니다.",
+    "Retpoline": "Spectre v2 간접 분기 공격을 차단하기 위해 간접 점프 명령을 안전한 반환 스택 버퍼(RSB) 무한 투기 루프로 대체하는 컴파일러·커널 완화 기법입니다.",
+    "kprobe": "커널을 재컴파일하지 않고 실행 중인 커널의 임의 함수 진입·복귀 지점에 동적으로 계측 훅을 걸어 인자와 지연을 추적하는 Linux 커널 기능입니다.",
+    "bpftrace": "kprobe, tracepoint, uprobes에 연결되는 eBPF 추적 프로그램을 간결한 한 줄 스크립트로 작성해 커널 내부에서 지연 히스토그램과 통계를 집계하는 도구입니다."
   },
   "diagTables": [
     {
@@ -328,6 +359,18 @@
       ],
       "a": 2,
       "why": "커널 초기화 직후 실제 루트 디스크를 마운트하려면 스토리지 컨트롤러·LVM·파일시스템 모듈이 담긴 initramfs가 반드시 함께 적재되어야 합니다. GRUB 설정의 initrd 경로 누락이나 mkinitramfs 생성 실패 시 이 오류가 발생합니다."
+    },
+    {
+      "tag": "네트워크 · 소켓 · FD",
+      "q": "API 서버가 갑작스러운 트래픽 증가 후 신규 연결을 받지 못하고, 로그에 'Too many open files (EMFILE)' 오류가 기록되며 ss -lntp에서 LISTEN 소켓의 Recv-Q가 Send-Q(백로그) 상한까지 찼습니다. 가장 정확한 원인 해석과 1차 조치 방향은 무엇인가요?",
+      "c": [
+        "네트워크 카드 NIC가 DMA를 멈춰 하드웨어 인터럽트가 전혀 발생하지 않고 있다",
+        "프로세스의 열린 파일 디스크립터 수가 RLIMIT_NOFILE(ulimit -n) 한도에 도달해 accept()가 실패하면서 완료된 연결이 LISTEN 소켓의 accept 큐(Recv-Q)에 적체되었다",
+        "CPU가 Ring 0 커널 스택에 진입하지 못해 TCP/IP 체크섬 계산을 사용자 공간에서 대신 처리하고 있다",
+        "페이지 캐시에 더티 페이지가 가득 차서 커널이 새로운 소켓 생성 대신 fsync()를 강제 실행하고 있다"
+      ],
+      "a": 1,
+      "why": "소켓도 VFS의 파일 디스크립터(FD)를 하나씩 소비합니다. 애플리케이션이 소켓을 제때 닫지 않거나 동시 접속 수가 ulimit -n 한도에 도달하면 accept()가 EMFILE 오류로 실패하고, 핸드셰이크를 마친 연결들이 LISTEN 소켓의 Recv-Q(accept 큐)에서 수거되지 못해 신규 접속이 지연되거나 드롭됩니다. lsof와 /proc/<PID>/fd로 FD 누수 여부를 확인하고 LimitNOFILE 상향과 소켓 회수를 점검해야 합니다."
     }
   ],
   "prepGuide": {
@@ -616,6 +659,58 @@
     "kernel_block": [
       "Linux Kernel 블록 계층 문서 (docs.kernel.org)",
       "https://docs.kernel.org/block/index.html"
+    ],
+    "man_epoll": [
+      "Linux epoll(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/epoll.7.html"
+    ],
+    "man_io_uring": [
+      "Linux io_uring(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/io_uring.7.html"
+    ],
+    "man_sendfile": [
+      "Linux sendfile(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/sendfile.2.html"
+    ],
+    "man_capabilities": [
+      "Linux capabilities(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+    ],
+    "man_seccomp": [
+      "Linux seccomp(2) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man2/seccomp.2.html"
+    ],
+    "man_namespaces": [
+      "Linux namespaces(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/namespaces.7.html"
+    ],
+    "man_cgroups": [
+      "Linux cgroups(7) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man7/cgroups.7.html"
+    ],
+    "man_unshare": [
+      "Linux unshare(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/unshare.1.html"
+    ],
+    "man_perf": [
+      "Linux perf(1) 매뉴얼 (man7.org)",
+      "https://man7.org/linux/man-pages/man1/perf.1.html"
+    ],
+    "kernel_kvm": [
+      "Linux Kernel KVM API 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/virt/kvm/api.html"
+    ],
+    "kernel_kpti": [
+      "Linux Kernel Page Table Isolation (PTI) 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/admin-guide/hw-vuln/pti.html"
+    ],
+    "kernel_ebpf": [
+      "Linux Kernel BPF 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/bpf/index.html"
+    ],
+    "kernel_overlayfs": [
+      "Linux Kernel OverlayFS 문서 (docs.kernel.org)",
+      "https://docs.kernel.org/filesystems/overlayfs.html"
     ]
   },
   "searchAliases": {
@@ -671,7 +766,12 @@
       "Kernel Mode",
       "Ring 0",
       "Ring 3",
-      "LAY-02"
+      "LAY-02",
+      "DAC (UID · GID · 모드 비트)",
+      "SUID · 전권 root 위험",
+      "Linux Capabilities",
+      "LSM · MAC (AppArmor·SELinux)",
+      "C2-07"
     ],
     "유저모드": [
       "User Mode",
@@ -731,7 +831,12 @@
     "인터럽트": [
       "하드웨어 인터럽트",
       "트랩",
-      "C2-01"
+      "C2-01",
+      "Top Half (하드웨어 ISR)",
+      "Bottom Half (SoftIRQ)",
+      "인터럽트 컨트롤러 (APIC)",
+      "NAPI 폴링 (IRQ 완화)",
+      "DYN-13"
     ],
     "스택": [
       "사용자 스택",
@@ -821,7 +926,13 @@
     "소켓": [
       "유닉스 도메인 소켓",
       "epoll",
-      "AUX-03"
+      "AUX-03",
+      "sk_buff (소켓 버퍼)",
+      "소켓 수신 큐 (Recv-Q)",
+      "LISTEN 백로그 · SYN 큐",
+      "커널 TCP/IP 프로토콜 스택",
+      "C3-07",
+      "DYN-14"
     ],
     "공유메모리": [
       "공유 메모리",
@@ -1050,6 +1161,185 @@
     "오옴": [
       "OOM Killer",
       "kswapd 회수 데몬"
+    ],
+    "이폴": [
+      "epoll",
+      "epoll (이벤트 기반 다중화)",
+      "epoll 레드-블랙 트리 (rbr)",
+      "epoll 준비 리스트 (rdllist)",
+      "Level vs Edge Triggered",
+      "C3-07",
+      "AUX-11"
+    ],
+    "제로카피": [
+      "Zero-Copy",
+      "sendfile Zero-Copy 전송",
+      "Scatter-Gather DMA",
+      "AUX-12"
+    ],
+    "보안": [
+      "DAC (UID · GID · 모드 비트)",
+      "Linux Capabilities",
+      "seccomp-bpf (시스템 콜 필터)",
+      "LSM · MAC (AppArmor·SELinux)",
+      "KPTI (커널 페이지 테이블 격리)",
+      "C2-07",
+      "AUX-13"
+    ],
+    "컨테이너": [
+      "컨테이너 런타임",
+      "namespace",
+      "PID · Network 네임스페이스",
+      "Mount · User 네임스페이스",
+      "cgroup v2 (자원 제어 계층)",
+      "OverlayFS (유니온 파일시스템)",
+      "LAY-06",
+      "C3-08"
+    ],
+    "가상화": [
+      "하이퍼바이저 (VMM)",
+      "게스트 OS 커널",
+      "KVM 커널 모듈 (/dev/kvm)",
+      "QEMU (사용자 공간 VMM)",
+      "EPT · NPT (2차원 페이지 테이블)",
+      "LAY-06",
+      "DYN-15"
+    ],
+    "네임스페이스": [
+      "namespace",
+      "PID · Network 네임스페이스",
+      "Mount · User 네임스페이스",
+      "C3-08"
+    ],
+    "씨그룹": [
+      "cgroup",
+      "cgroup v2 (자원 제어 계층)",
+      "C3-08"
+    ],
+    "오버레이": [
+      "OverlayFS",
+      "OverlayFS (유니온 파일시스템)",
+      "pivot_root 루트 전환",
+      "C3-08"
+    ],
+    "하이퍼바이저": [
+      "Hypervisor",
+      "하이퍼바이저 (VMM)",
+      "VMX Root · Non-Root 모드",
+      "VM Exit · VM Entry 전환",
+      "KVM 커널 모듈 (/dev/kvm)",
+      "DYN-15",
+      "LAY-06"
+    ],
+    "멜트다운": [
+      "Meltdown",
+      "투기적 실행 (Speculative Exec)",
+      "KPTI (커널 페이지 테이블 격리)",
+      "캐시 부채널 (Flush+Reload)",
+      "AUX-13"
+    ],
+    "스펙터": [
+      "Spectre",
+      "투기적 실행 (Speculative Exec)",
+      "분기 예측기 (Branch Predictor)",
+      "Retpoline · IBRS (Spectre 완화)",
+      "AUX-13"
+    ],
+    "로드평균": [
+      "Load Average",
+      "Load Average (시스템 부하 평균)",
+      "D 상태 (Uninterruptible Sleep)",
+      "DYN-16"
+    ],
+    "병목": [
+      "USE 방법론",
+      "USE 방법론 (자원 병목 프레임)",
+      "CPU 런큐 포화 (RunQ 지연)",
+      "iowait · 스토리지 지연 병목",
+      "AUX-14"
+    ],
+    "행": [
+      "D 상태 (Uninterruptible Sleep)",
+      "wchan · /proc/<pid>/stack",
+      "FD 고갈 (EMFILE · ENFILE)",
+      "DYN-19"
+    ],
+    "먹통": [
+      "D 상태 (Uninterruptible Sleep)",
+      "wchan · /proc/<pid>/stack",
+      "FD 고갈 (EMFILE · ENFILE)",
+      "교착 상태 순환 (Deadlock)",
+      "DYN-19"
+    ],
+    "트레이싱": [
+      "strace (ptrace 시스템 콜 추적)",
+      "perf (PMU 샘플링 프로파일러)",
+      "bpftrace · 동적 추적기",
+      "kprobe · Tracepoint 훅",
+      "AUX-15"
+    ],
+    "이비피에프": [
+      "eBPF",
+      "eBPF 가상머신 · Verifier",
+      "bpftrace · 동적 추적기",
+      "kprobe · Tracepoint 훅",
+      "AUX-15"
+    ],
+    "플레임그래프": [
+      "Flame Graph",
+      "Flame Graph (플레임 그래프)",
+      "perf (PMU 샘플링 프로파일러)",
+      "AUX-15"
+    ],
+    "아이오유링": [
+      "io_uring",
+      "io_uring (비동기 공유 링)",
+      "AUX-11"
+    ],
+    "센드파일": [
+      "sendfile",
+      "sendfile Zero-Copy 전송",
+      "Scatter-Gather DMA",
+      "AUX-12"
+    ],
+    "세콤프": [
+      "seccomp",
+      "seccomp-bpf (시스템 콜 필터)",
+      "C2-07"
+    ],
+    "케이브이엠": [
+      "KVM",
+      "KVM 커널 모듈 (/dev/kvm)",
+      "QEMU (사용자 공간 VMM)",
+      "DYN-15"
+    ],
+    "유즈방법론": [
+      "USE 방법론",
+      "USE 방법론 (자원 병목 프레임)",
+      "Utilization (사용률)",
+      "Saturation (포화도 · 대기열)",
+      "Errors (오류 이벤트)",
+      "AUX-14"
+    ],
+    "퍼프": [
+      "perf",
+      "perf (PMU 샘플링 프로파일러)",
+      "Flame Graph (플레임 그래프)",
+      "AUX-15"
+    ],
+    "디상태": [
+      "D 상태",
+      "D 상태 (Uninterruptible Sleep)",
+      "Load Average (시스템 부하 평균)",
+      "wchan · /proc/<pid>/stack",
+      "DYN-16",
+      "DYN-19"
+    ],
+    "파일디스크립터": [
+      "files_struct (FD 테이블)",
+      "FD 고갈 (EMFILE · ENFILE)",
+      "소켓 수신 큐 (Recv-Q)",
+      "DYN-19"
     ]
   }
 }
