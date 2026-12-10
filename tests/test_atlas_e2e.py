@@ -366,6 +366,39 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
         f"#parent did not restore C3-03 + futex selection: {restored}"
     )
 
+    # M3 Part 4 & Part 5 multi-level drilldown + #parent + LAY-04/LAY-05 layer tabs
+    click_nav_view(page, "C2-01")
+    drill_from_node(page, "virt_mem", "C2-04")
+    drill_from_node(page, "mmu", "C3-04")
+    drill_from_node(page, "page_walker", "DYN-08")
+    page.locator("#parent").click()
+    assert page.evaluate("() => ({ id: window.OSAtlas.view.id, selected: window.OSAtlas.selected })") == {
+        "id": "C3-04",
+        "selected": {"type": "node", "key": "page_walker"},
+    }
+    page.locator("#parent").click()
+    assert page.evaluate("() => window.OSAtlas.view.id") == "C2-04"
+    page.locator("#parent").click()
+    assert page.evaluate("() => window.OSAtlas.view.id") == "C2-01"
+
+    drill_from_node(page, "vfs", "C2-05")
+    drill_from_node(page, "posix_file_api", "C3-06")
+    drill_from_node(page, "fd_table", "DYN-11")
+    page.locator("#parent").click()
+    assert page.evaluate("() => ({ id: window.OSAtlas.view.id, selected: window.OSAtlas.selected })") == {
+        "id": "C3-06",
+        "selected": {"type": "node", "key": "fd_table"},
+    }
+
+    # Verify LAY-04 and LAY-05 layer quick-switch tabs
+    click_nav_view(page, "LAY-01")
+    page.locator("#layers button[data-go='LAY-04']").click()
+    page.wait_for_function("() => window.OSAtlas.view?.id === 'LAY-04'")
+    assert page.locator("#layers button[data-go='LAY-04']").get_attribute("aria-current") == "page"
+    page.locator("#layers button[data-go='LAY-05']").click()
+    page.wait_for_function("() => window.OSAtlas.view?.id === 'LAY-05'")
+    assert page.locator("#layers button[data-go='LAY-05']").get_attribute("aria-current") == "page"
+
     # 2. Sequential pager and '[' / ']' keyboard navigation
     click_nav_view(page, "LAY-01")
     page.locator("#title").click()
@@ -848,8 +881,8 @@ def suite_5_responsive_4_viewports(browser, url):
             reopened_box = page.locator("#details").bounding_box()
             assert reopened_box and 100 < reopened_box["height"] < 500
 
-        # Also check M1/M2 sequence & simulator views for zero overflow across all 4 viewports
-        for extra_vid in ("DYN-01", "DYN-07", "AUX-05"):
+        # Also check M1/M2/M3 layout, sequence & simulator views for zero overflow across all 4 viewports
+        for extra_vid in ("DYN-01", "DYN-07", "AUX-05", "LAY-04", "LAY-05", "DYN-08", "AUX-09"):
             page.evaluate("(id) => window.OSAtlas.go(id)", extra_vid)
             extra_metrics = measure_layout(page)
             assert not extra_metrics["docOverflow"], f"Viewport {vw}x{vh} has docOverflow on {extra_vid}: {extra_metrics}"
