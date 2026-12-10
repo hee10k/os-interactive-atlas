@@ -22,9 +22,9 @@
     "quiz": {
       "question": "Linux에서 cat /proc/cpuinfo 명령을 실행했을 때 커널 내부에서 실제로 일어나는 동작은 무엇인가요?",
       "choices": [
-        "사용자 셸이 Ring 3 권한으로 직접 CPUID 레지스터와 바이오스 ROM을 읽어 화면에 출력한다",
-        "디스크에서 정적 텍스트 파일을 읽는 것이 아니라, VFS와 procfs 핸들러가 커널이 파악 중인 CPU 정보를 동적으로 생성해 반환한다",
-        "systemd가 부팅할 때 한 번만 디스크에 기록한 로그 파일을 cat으로 그대로 출력한다"
+        "사용자 셸이 Ring 3 권한으로 직접 CPUID 명령과 BIOS 펌웨어 테이블을 읽어 텍스트로 출력한다",
+        "디스크 정적 파일이 아니라 VFS·procfs 핸들러가 커널의 실시간 CPU 정보를 동적 생성해 반환한다",
+        "systemd가 부팅 직후 디스크 /var/log에 저장해 둔 하드웨어 요약 파일을 cat이 그대로 읽어 온다"
       ],
       "answer": 1,
       "why": "/proc는 디스크 블록을 차지하지 않는 메모리 기반 가상 파일시스템(procfs)입니다. read() 시스템 콜이 VFS를 거쳐 procfs에 도달하면 커널이 현재 하드웨어·프로세스 상태를 즉시 문자열로 만들어 응답합니다."
@@ -53,9 +53,9 @@
     "quiz": {
       "question": "strace로 프로그램 실행을 추적했을 때, 문자열 길이를 재는 strlen() 호출이 출력에 전혀 보이지 않는 이유는 무엇인가요?",
       "choices": [
-        "strace는 보안상 문자열 관련 시스템 콜을 기본 필터에서 모두 숨기기 때문이다",
-        "strlen()은 부팅 시 initramfs 단계에서 미리 계산되어 캐시되기 때문이다",
-        "strlen()은 시스템 콜 경계를 넘지 않고 사용자 공간(Ring 3)의 glibc 라이브러리 내부 명령어로만 완료되기 때문이다"
+        "strace는 보안상 문자열 길이나 메모리 복사 관련 시스템 콜을 기본 출력 필터에서 제외하기 때문이다",
+        "strlen()은 프로세스가 execve()로 적재될 때 커널이 문자열 길이를 미리 계산해 캐시하기 때문이다",
+        "strlen()은 커널 트랩을 타지 않고 Ring 3 사용자 공간의 glibc 코드만으로 완료되기 때문이다"
       ],
       "answer": 2,
       "why": "strace는 Ring 3과 Ring 0 사이의 시스템 콜 진입·복귀 경계만 추적합니다. 메모리 복사나 문자열 계산 같은 순수 연산은 커널 특권이 필요 없어 glibc가 사용자 모드에서 바로 처리하므로 strace에 잡히지 않습니다."
@@ -81,9 +81,9 @@
     "quiz": {
       "question": "Docker 컨테이너 안에서 systemctl이나 systemd-analyze를 실행했을 때 흔히 오류가 발생하는 근본적인 이유는 무엇인가요?",
       "choices": [
-        "컨테이너는 호스트 커널을 공유하며 독립 부팅 과정 없이 앱 프로세스를 PID 1로 실행하므로 systemd가 부팅 초기화 주체로 동작하지 않기 때문이다",
-        "Docker 컨테이너 내부에는 Ring 3 사용자 모드가 존재하지 않고 모든 코드가 Ring 0으로 실행되기 때문이다",
-        "컨테이너는 UEFI 펌웨어 없이 실행되므로 VFS 계층 자체가 비활성화되기 때문이다"
+        "컨테이너는 호스트 커널을 공유하고 앱을 PID 1로 직접 실행하므로 systemd 부팅 과정이 생략된다",
+        "Docker 컨테이너 내부는 Ring 3 사용자 공간 없이 모든 명령이 Ring 0 커널 권한으로 실행된다",
+        "컨테이너는 UEFI 펌웨어와 부트로더를 거치지 않으므로 커널의 VFS 계층 자체가 꺼져 있기 때문이다"
       ],
       "answer": 0,
       "why": "컨테이너는 가상머신처럼 BIOS/UEFI → 부트로더 → 커널 부팅 → PID 1 systemd 흐름을 거치지 않고, 이미 떠 있는 호스트 커널 위에서 격리된 namespace로 응용 프로세스만 즉시 PID 1로 실행합니다."
@@ -143,9 +143,9 @@
     "quiz": {
       "question": "ps 출력에서 STAT이 Z(<defunct>)인 좀비 프로세스가 대량으로 발견되었을 때, 이를 제거하기 위해 운영자가 취해야 할 가장 올바른 조치는 무엇인가요?",
       "choices": [
-        "좀비 PID마다 직접 kill -9(SIGKILL)를 반복 전송해 즉시 강제 종료한다",
-        "좀비는 이미 종료된 상태이므로 PPID로 부모 프로세스를 찾아 wait() 수거 버그를 수정하거나, 필요 시 부모 프로세스를 정상 종료해 PID 1이 수거하게 한다",
-        "자식 프로세스가 /proc/<pid>/fd를 더 많이 열도록 ulimit -n 상한을 올린다"
+        "좀비 프로세스의 PID를 확인한 뒤 kill -9(SIGKILL)를 반복 전송해 커널 프로세스 테이블에서 강제 삭제한다",
+        "좀비는 이미 종료된 상태이므로 부모 프로세스의 wait() 수거를 고치거나 부모를 종료해 PID 1이 수거하게 한다",
+        "자식 프로세스가 종료 코드를 남길 공간을 늘리기 위해 ulimit -n으로 열린 파일 디스크립터 상한을 높인다"
       ],
       "answer": 1,
       "why": "좀비 프로세스는 이미 실행이 끝나 SIGKILL로 죽일 수 없습니다. 해당 좀비의 PPID인 부모 프로세스가 SIGCHLD 핸들러나 waitpid()로 종료 상태를 회수하도록 고치거나, 부모를 종료해 커널이 PID 1에 입양·수거하도록 해야 PID 슬롯이 해제됩니다."
@@ -170,9 +170,9 @@
     "quiz": {
       "question": "긴 CPU 바운드 배치 작업과 짧은 대화형 API 요청이 섞여 들어올 때, MLFQ가 주기적 우선순위 부스트(Priority Boost)를 반드시 함께 적용하는 핵심 이유는 무엇인가요?",
       "choices": [
-        "하위 큐로 강등된 CPU 바운드 작업이 계속되는 I/O·대화형 요청에 밀려 영원히 실행되지 못하는 기아(Starvation)를 막기 위해서다",
-        "CPU 바운드 작업의 vruntime을 0으로 초기화해 모든 대화형 요청을 FIFO 순서로 대기시키기 위해서다",
-        "타이머 인터럽트를 완전히 비활성화해 문맥 전환 횟수를 0으로 줄이기 위해서다"
+        "하위 큐로 강등된 CPU 바운드 작업이 계속 들어오는 짧은 요청에 밀려 기아(Starvation)에 빠지지 않게 한다",
+        "CPU 바운드 작업의 vruntime 누적치를 0으로 초기화해 모든 대화형 요청을 고정 FIFO 순서로 줄 세운다",
+        "최하위 큐 작업이 선점되지 않도록 타이머 인터럽트를 끄고 문맥 전환 횟수를 0으로 고정하기 위해서다"
       ],
       "answer": 0,
       "why": "MLFQ에서 타임 퀀텀을 다 쓴 CPU 바운드 작업은 하위 큐로 내려갑니다. 만약 상위 큐에 I/O·대화형 작업이 끊임없이 들어오면 하위 큐 작업이 기아 상태에 빠지므로, 일정 주기마다 모든 작업을 최상위 큐로 올리는 Priority Boost가 필요합니다."
@@ -241,9 +241,9 @@
     "quiz": {
       "question": "멀티코어 서버에서 두 CPU 집약 프로세스에 nice -n 0과 nice -n 19를 주었는데도 두 프로세스가 각각 다른 빈 코어에서 동시에 100% CPU를 사용하고 있습니다. 왜 nice 비율에 따른 CPU 제한이 걸리지 않았을까요?",
       "choices": [
-        "nice -n 19는 실시간(SCHED_FIFO) 정책으로 자동 승격되어 일반 프로세스와 같은 비중을 받기 때문이다",
-        "컨테이너나 리눅스 기본 환경에서는 taskset을 쓰지 않으면 커널 스케줄러가 vruntime 계산을 비활성화하기 때문이다",
-        "Linux CFS/EEVDF는 코어별 독립 런큐(Per-CPU rq)를 사용하므로 유휴 코어가 남아 있으면 작업이 분산되어 각 코어에서 100%를 쓸 수 있고, 가중치 비율은 같은 코어나 전체 코어가 포화되어 경합할 때만 CPU를 나눈다"
+        "nice -n 19 프로세스는 대기 시간이 길어지면 실시간 SCHED_FIFO 정책으로 승격되어 일반 태스크와 동일한 CPU를 배정받는다",
+        "taskset으로 코어를 고정하지 않으면 Linux CFS 스케줄러가 vruntime 가중치 계산을 비활성화하고 균등 라운드 로빈만 수행한다",
+        "코어별 독립 런큐(Per-CPU rq)를 쓰므로 유휴 코어가 있으면 분산 실행되고, 가중치는 코어 경합이 생길 때만 비율을 나눈다"
       ],
       "answer": 2,
       "why": "nice 가중치는 유휴 CPU가 남는데도 프로세스를 억지로 놀리는 상한 제한(cgroup cpu.max)이 아닙니다. 같은 코어(taskset -c 0)나 전체 코어가 포화된 경합 상황에서만 vruntime 비율대로 CPU를 배분합니다."
@@ -272,9 +272,9 @@
     "quiz": {
       "question": "같은 호스트의 두 프로세스가 대용량 데이터를 주고받기 위해 /dev/shm 기반 공유 메모리(mmap)를 선택했을 때, 파이프나 유닉스 도메인 소켓(AF_UNIX)과 달리 애플리케이션이 반드시 추가로 구현해야 하는 것은 무엇인가요?",
       "choices": [
-        "모든 바이트에 IPv4 헤더와 TCP 체크섬을 붙여 루프백 인터페이스로 송신해야 한다",
-        "커널이 읽기·쓰기 순서와 버퍼 가시성을 대신 동기화해 주지 않으므로, 세마포어나 Futex 같은 별도 동기화 수단으로 동시 접근을 제어해야 한다",
-        "매 write() 호출마다 mkfifo로 새 파일 경로를 만들어 부모 프로세스에 FD를 넘겨야 한다"
+        "공유 메모리 세그먼트에 쓸 때마다 IPv4 헤더와 TCP 체크섬을 붙여 루프백 소켓 인터페이스로 전송해야 한다",
+        "커널이 읽기·쓰기 순서와 가시성을 대신 동기화하지 않으므로 세마포어나 Futex로 동시 접근을 제어해야 한다",
+        "프로세스 간 데이터 충돌을 막기 위해 매 쓰기 호출마다 mkfifo로 새 파이프 경로를 만들어 FD를 교환해야 한다"
       ],
       "answer": 1,
       "why": "파이프와 AF_UNIX 소켓은 커널이 read()/write() 시스템 콜 경계에서 커널 버퍼 잠금과 블로킹 대기를 대신 처리해 줍니다. 반면 공유 메모리는 동일 물리 RAM 프레임을 직접 읽고 쓰므로 경쟁 상태를 막기 위한 별도 동기화 프리미티브가 필수입니다."
@@ -299,9 +299,9 @@
     "quiz": {
       "question": "경합 시 문맥 전환 비용(약 2µs)이 드는 Mutex(Futex) 대신 Spinlock이 오히려 더 빠른 경우와, 반대로 절대 Spinlock을 쓰면 안 되는 경우를 바르게 짝지은 것은 무엇인가요?",
       "choices": [
-        "멀티코어에서 임계 구역이 수백 나노초 이내로 매우 짧고 보유자가 곧바로 해제할 때는 Spinlock이 유리하지만, 단일 코어나 I/O 대기가 낀 긴 임계 구역에서는 Mutex/Futex를 써야 한다",
-        "임계 구역에 디스크 read()가 포함되어 수십 ms가 걸릴 때 Spinlock이 가장 빠르고, 10ns 정수 증가에는 Mutex가 빠르다",
-        "단일 코어 환경일수록 스핀 루프를 오래 돌려야 락 보유 스레드가 더 빨리 잠금 해제를 수행한다"
+        "멀티코어에서 임계 구역이 수백 ns로 짧을 때만 Spinlock이 유리하고, 단일 코어나 긴 대기에는 Mutex/Futex를 쓴다",
+        "임계 구역 안에 디스크 read()가 포함되어 수십 ms가 걸릴 때 Spinlock이 유리하고, 짧은 정수 증가에는 Mutex가 빠르다",
+        "단일 코어 환경일수록 스핀 루프를 오래 돌려야 락 보유 스레드가 L1 캐시를 유지한 채 더 빨리 잠금을 해제한다"
       ],
       "answer": 0,
       "why": "문맥 전환 왕복 비용(수 마이크로초)보다 임계 구역이 훨씬 짧다면 멀티코어에서 잠깐 스핀하는 편이 빠릅니다. 반대로 임계 구역이 길거나 I/O를 기다리거나 단일 코어인 경우에는 즉시 CPU를 양보해 잠드는 Mutex/Futex가 필수입니다."
@@ -371,9 +371,9 @@
     "quiz": {
       "question": "두 스레드가 계좌 이체 도중 AB-BA 교착 상태에 빠졌을 때, 잠들기(sleep) 지연을 추가하는 방법 대신 전역 락 순서(Lock Ordering)를 강제해야 하는 가장 근본적인 이유는 무엇인가요?",
       "choices": [
-        "sleep(10ms)를 추가하면 CPU가 모든 L1 캐시 라인을 자동으로 비우기 때문이다",
-        "지연 시간은 실행 타이밍만 늦출 뿐 자원 대기 그래프의 순환 고리(A→B→A)를 없애지 못하므로, 전역 ID 오름차순 잠금으로 역방향 대기 자체를 불가능하게 만들어야 부하와 무관하게 교착이 원천 차단된다",
-        "sleep()을 호출하면 pthread_mutex가 스핀락으로 바뀌어 단일 코어에서 100% CPU를 쓰기 때문이다"
+        "sleep(10ms)를 넣으면 문맥 전환이 강제되어 CPU 코어가 L1·L2 캐시 라인의 잠금 플래그를 자동으로 무효화하기 때문이다",
+        "지연은 타이밍만 늦출 뿐 순환 대기 고리(A→B→A)를 없애지 못하므로, 전역 ID 오름차순 잠금으로 순환 자체를 차단해야 한다",
+        "스레드가 sleep()을 호출하는 순간 pthread_mutex가 내부적으로 커널 스핀락으로 바뀌어 단일 코어에서 CPU를 100% 점유한다"
       ],
       "answer": 1,
       "why": "타이밍 지연이나 우연한 스케줄링 회피는 부하가 높거나 컨텍스트 스위치가 겹치는 순간 언제든 교착 상태가 재발합니다. 모든 코드 경로가 min(src,dst) → max(src,dst) 순서를 따르면 대기 그래프가 비순환(DAG)으로 고정되어 순환 대기가 절대 성립할 수 없습니다."
@@ -442,9 +442,9 @@
     "quiz": {
       "question": "/proc/<pid>/maps에서 같은 실행 파일(/usr/bin/dash)이 r--p, r-xp, rw-p 등 여러 개의 연속되지 않은 가상 주소 구간으로 나뉘어 매핑되는 가장 주된 이유는 무엇인가요?",
       "choices": [
-        "코드(.text)에는 쓰기를 금지하고(r-xp), 상수(.rodata)는 읽기만 허용하며(r--p), 전역 변수(.data/.bss)는 실행을 금지(rw-p)하는 등 세그먼트별로 페이지 테이블 보호 비트를 다르게 적용하기 위해서다",
-        "커널이 4KB 이상 큰 파일을 읽지 못해 파일 내용을 4KB마다 임의의 디스크 섹터로 쪼개기 때문이다",
-        "ASLR이 활성화된 시스템에서는 하나의 실행 파일이라도 반드시 서로 다른 물리 CPU 코어마다 별도 주소에 복사해야 하기 때문이다"
+        ".text(r-xp), .rodata(r--p), .data/.bss(rw-p)처럼 세그먼트별로 페이지 테이블의 읽기·쓰기·실행 보호 비트를 분리하기 위해서다",
+        "Linux 커널은 한 번의 mmap() 호출로 4KB 이상 큰 ELF 실행 파일을 매핑하지 못해 섹션을 임의의 디스크 섹터 단위로 나누기 때문이다",
+        "ASLR이 활성화된 환경에서는 동일한 바이너리라도 각 CPU 코어마다 서로 다른 물리 RAM 위치에 별도 코드 사본을 복제해야 하기 때문이다"
       ],
       "answer": 0,
       "why": "ELF 실행 파일의 각 세그먼트는 보안과 안정성을 위해 서로 다른 페이지 보호 권한(W^X 원칙: 쓰기 가능하면서 동시에 실행 가능한 페이지를 두지 않음)을 가져야 하므로 커널이 권한별로 별도 VMA로 매핑합니다."
@@ -500,9 +500,9 @@
     "quiz": {
       "question": "운영 서버에서 스래싱(Thrashing)이 시작되었을 때, 단순히 FIFO 교체를 쓰거나 스왑 파티션 용량만 2배로 늘리는 조치가 근본 해결책이 되지 못하는 핵심 이유는 무엇인가요?",
       "choices": [
-        "FIFO 교체 정책은 스왑 파티션 크기가 4GB를 넘으면 커널이 모든 페이지 테이블 엔트리를 비우기 때문이다",
-        "스왑은 디스크 I/O 기반이므로 용량만 늘려도 Working Set이 RAM에 다 들어가지 못하면 초당 수만 건의 스왑 인·아웃(%wa 급증)과 CPU 유휴(%us 급락) 악순환이 그대로 계속되기 때문이다",
-        "스왑 파티션이 커질수록 프로세스의 가상 주소 공간(VmSize)이 축소되어 malloc이 항상 NULL을 반환하기 때문이다"
+        "스왑 파티션 용량이 4GB를 넘어가면 커널의 FIFO 교체 정책이 페이지 테이블 엔트리 전체를 초기화하고 새 프레임만 배정하기 때문이다",
+        "스왑은 디스크 I/O 기반이므로 Working Set이 RAM을 넘으면 스왑 인·아웃(%wa 급증)과 CPU 유휴(%us 급락) 악순환이 계속된다",
+        "스왑 파티션이 커질수록 프로세스의 가상 주소 공간(VmSize) 상한이 줄어들어 애플리케이션의 malloc() 호출이 계속 NULL을 반환한다"
       ],
       "answer": 1,
       "why": "스래싱의 본질은 'RAM 용량 < 동시 실행 프로세스들의 Working Set 크기'입니다. 스왑 공간만 키워서는 디스크 왕복(Major Fault)을 멈출 수 없으며, 동시 Working Set을 줄이거나 물리 RAM을 증설해야 정상 %us로 복구됩니다."
@@ -555,7 +555,7 @@
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다. (slabtop과 free는 procps 패키지에 포함됩니다.)",
     "task": "free -h에서 free 열과 available 열이 크게 다른 이유를 /proc/meminfo의 MemAvailable, Cached, Buffers, SReclaimable, SUnreclaim 항목으로 분해해 확인하고, /proc/buddyinfo와 slabtop(또는 /proc/slabinfo)으로 커널 Buddy 할당기의 2^order 프레임 현황과 Slab 객체 캐시를 관측합니다.",
     "success": "free가 적더라도 SReclaimable과 페이지 캐시 덕분에 available이 충분할 수 있음을 /proc/meminfo 수치로 계산해 보이고, buddyinfo의 order별 가용 블록과 slabtop의 dentry/inode_cache 비중을 읽었으면 완료입니다.",
-    "commands": "# 0) Ubuntu 컨테이너인 경우 procps 설치 (free, slabtop 제공, 최초 1회)\napt-get update && apt-get install -y procps\n\n# 1) free -h에서 free 열 vs available 열 비교\nfree -h\n\n# 2) /proc/meminfo 핵심 지표 추출 (MemAvailable, Page Cache, Slab 회수 가능/불가)\ngrep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|Slab|SReclaimable|SUnreclaim|PageTables):' /proc/meminfo\n\n# 3) Buddy 할당기 2^order별 연속 물리 프레임 잔여 블록 확인\ncat /proc/buddyinfo\n\n# 4) 커널 Slab/Slub 객체 캐시 상위 15개 단발 스냅샷 (컨테이너 권한에 따라 /proc/slabinfo가 제한될 수 있음)\nslabtop -o -s c | head -n 15\nhead -n 15 /proc/slabinfo 2>/dev/null || echo \"컨테이너 환경에서는 호스트 /proc/slabinfo 접근이 제한될 수 있습니다.\"",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps 설치 (free, slabtop 제공, 최초 1회)\napt-get update && apt-get install -y procps\n\n# 1) free -h에서 free 열 vs available 열 비교\nfree -h\n\n# 2) /proc/meminfo 핵심 지표 추출 (MemAvailable, Page Cache, Slab 회수 가능/불가)\ngrep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|Slab|SReclaimable|SUnreclaim|PageTables):' /proc/meminfo\n\n# 3) Buddy 할당기 2^order별 연속 물리 프레임 잔여 블록 확인\ncat /proc/buddyinfo\n\n# 4) 커널 Slab/Slub 객체 캐시 상위 15개 단발 스냅샷 (컨테이너 권한에 따라 /proc/slabinfo가 제한될 수 있음)\nslabtop -o -s c 2>/dev/null | head -n 15 || echo \"컨테이너 권한으로 slabtop 실행이 제한될 수 있습니다.\"\nhead -n 15 /proc/slabinfo 2>/dev/null || echo \"컨테이너 환경에서는 호스트 /proc/slabinfo 접근이 제한될 수 있습니다.\"",
     "answer": "Linux 커널은 놀고 있는 물리 RAM을 낭비하지 않고 디스크 읽기 성능을 높이기 위해 페이지 캐시(Cached/Buffers)와 dentry·inode Slab 캐시(SReclaimable)에 적극 활용합니다. 그래서 free 열이 수백 MB만 남았더라도, 새 프로세스가 메모리를 요구하면 커널이 즉시 회수해 줄 수 있는 MemAvailable(available 열)이 수 GB 이상 여유로울 수 있습니다. 반면 커널이 내부 구조체를 위해 직접 할당해 반납 전까지 회수할 수 없는 영역은 SUnreclaim으로 잡히며, /proc/buddyinfo는 왼쪽 4KB(order 0)부터 오른쪽 4MB(order 10)까지 연속 물리 프레임이 얼마나 남아 있어 외부 단편화가 심한지 보여 줍니다.",
     "docs": {
       "label": "free(1) · 메모리 및 /proc/meminfo 해석 매뉴얼",
@@ -568,9 +568,9 @@
     "quiz": {
       "question": "운영 중인 Linux 서버에서 free -h를 실행했더니 total 16Gi, used 14Gi, free 400Mi, buff/cache 11Gi, available 10.5Gi로 나타났습니다. 가장 정확한 상태 해석은 무엇인가요?",
       "choices": [
-        "페이지 캐시와 회수 가능한 Slab 캐시(SReclaimable)가 약 10GiB 이상 잡혀 있을 뿐, 실제로는 available 10.5Gi 만큼 새 애플리케이션이 즉시 사용할 수 있는 정상 상태다",
-        "free가 400Mi뿐이므로 수초 내에 OOM Killer가 모든 사용자 프로세스를 강제 종료할 것이다",
-        "커널 Slab 누수(SUnreclaim)로 11Gi가 영구 손실되었으므로 즉시 서버를 재부팅해야 한다"
+        "페이지 캐시와 회수 가능한 SReclaimable Slab이 대부분이라 실제로는 available 10.5Gi를 즉시 쓸 수 있는 정상 상태다",
+        "free 열이 400Mi밖에 남지 않았으므로 새 프로세스가 메모리를 조금만 요청해도 수 초 내에 OOM Killer가 실행되어 종료된다",
+        "커널 Slab 누수(SUnreclaim)로 11Gi가 영구 점유되어 회수가 불가능하므로 서비스 중단 전에 서버를 즉시 재부팅해야 한다"
       ],
       "answer": 0,
       "why": "Linux에서는 회수 가능한 페이지 캐시와 SReclaimable Slab을 포함해 새 워크로드에 즉시 내어줄 수 있는 용량을 MemAvailable(available 열)로 집계합니다. free 열만 보고 메모리 부족으로 오해하면 안 됩니다."
@@ -596,9 +596,9 @@
     "quiz": {
       "question": "중요 데이터베이스 프로세스가 OOM Killer의 희생양이 되지 않도록 보호하면서, 메모리 누수가 의심되는 배치 워커가 먼저 정리되도록 우선순위를 조정할 때 사용하는 커널 인터페이스와 올바른 값 방향은 무엇인가요?",
       "choices": [
-        "/proc/<pid>/oom_score에 직접 0을 write하여 커널이 메모리 사용량을 영구적으로 0바이트로 인식하게 만든다",
-        "DB 프로세스의 /proc/<pid>/oom_score_adj를 +1000으로, 배치 워커를 -1000으로 설정한다",
-        "DB 프로세스의 /proc/<pid>/oom_score_adj를 음수(완전 제외 시 -1000)로 낮추고, 먼저 종료되어도 무방한 배치 워커는 양수(+500 등)로 높인다"
+        "DB의 /proc/<pid>/oom_score 파일에 직접 0을 기록해 커널이 메모리 점유량을 0바이트로 인식하도록 영구 고정한다",
+        "보호할 DB 프로세스의 /proc/<pid>/oom_score_adj를 +1000으로 높이고, 먼저 종료할 배치 워커를 -1000으로 낮춘다",
+        "보호할 DB의 /proc/<pid>/oom_score_adj를 음수(-1000 등)로 낮추고, 희생 가능한 배치 워커는 양수(+500 등)로 높인다"
       ],
       "answer": 2,
       "why": "oom_score는 커널이 계산해 보여 주는 읽기 전용 점수이며, 관리자가 조정하는 값은 /proc/<pid>/oom_score_adj(-1000 ~ +1000)입니다. 점수가 높을수록 먼저 죽고, -1000은 OOM 대상에서 완전히 제외됩니다."
@@ -627,9 +627,9 @@
     "quiz": {
       "question": "서버에서 대용량 파일 /tmp/data.bin의 하드 링크 /tmp/data_backup.bin을 만든 뒤, 원본 /tmp/data.bin을 rm으로 삭제했습니다. 이때 /tmp/data_backup.bin과 디스크 데이터 블록의 상태는 어떻게 되나요?",
       "choices": [
-        "원본 경로가 삭제되었으므로 /tmp/data_backup.bin도 dangling 링크가 되어 읽을 수 없다",
-        "원본 dentry만 제거되어 i_nlink가 2에서 1로 줄었을 뿐, /tmp/data_backup.bin이 같은 inode를 계속 가리키므로 데이터 블록은 회수되지 않고 정상적으로 읽을 수 있다",
-        "커널이 i_nlink 감소를 감지하는 즉시 심볼릭 링크로 자동 변환하여 백업 파일 내용을 비운다"
+        "원본 파일 경로가 삭제되는 순간 inode 번호도 함께 회수되므로 /tmp/data_backup.bin은 깨진(dangling) 링크가 되어 읽을 수 없다",
+        "원본 dentry만 지워져 i_nlink가 2에서 1로 줄었을 뿐, 백업 링크가 같은 inode를 유지하므로 데이터 블록은 정상적으로 읽힌다",
+        "커널 VFS가 i_nlink 감소를 감지하는 즉시 하드 링크를 심볼릭 링크로 자동 변환하고 연결된 데이터 블록의 내용을 0으로 초기화한다"
       ],
       "answer": 1,
       "why": "하드 링크는 원본과 동일한 inode를 가리키는 동등한 dentry입니다. 파일의 실제 데이터 블록은 i_nlink와 열린 참조 수(i_count)가 모두 0이 될 때만 해제되므로, 하드 링크가 하나라도 남아 있으면 파일 내용은 안전하게 유지됩니다."
@@ -655,9 +655,9 @@
     "quiz": {
       "question": "앱이 write() 호출에 성공(0 이상 바이트 반환)한 직후, OS 커널이 비정상 전원 차단을 당했을 때 해당 데이터가 디스크 플래시에 아직 기록되지 않아 유실될 수 있는 핵심 이유는 무엇인가요?",
       "choices": [
-        "일반 Buffered I/O의 write()는 RAM 페이지 캐시에 Dirty 페이지만 남기고 즉시 반환하며, 실제 디스크 전송과 휘발성 쓰기 캐시 플러시는 후속 Writeback 또는 fsync() 배리어에서 수행되기 때문이다",
-        "write() 시스템 콜은 항상 사용자 공간 stdio 버퍼를 거치지 않고 곧바로 nvme 컨트롤러에 0바이트만 전달하기 때문이다",
-        "Linux 파일시스템은 sync 명령을 수동으로 치지 않는 한 부팅 후 한 번도 디스크에 쓰지 않기 때문이다"
+        "write()는 페이지 캐시에 Dirty 페이지만 남기고 반환하며, 실제 디스크 전송과 캐시 플러시는 후속 Writeback이나 fsync()에서 일어난다",
+        "일반 Buffered I/O의 write() 시스템 콜은 사용자 공간 버퍼만 채울 뿐, fsync()를 부르기 전에는 페이지 캐시에도 데이터를 기록하지 않는다",
+        "Linux ext4 파일시스템은 성능 유지를 위해 sync 명령이나 언마운트를 수동으로 실행하기 전까지 부팅 후 한 번도 디스크에 쓰지 않는다"
       ],
       "answer": 0,
       "why": "성능을 위해 Linux write()는 데이터를 RAM 페이지 캐시에 쓰고 Dirty 플래그를 세운 뒤 바로 복귀합니다. 따라서 트랜잭션 커밋이나 중요한 저장 직후에는 fsync()/fdatasync()로 디스크 플러시까지 완료해야 전원 차단에도 데이터가 보존됩니다."
@@ -683,9 +683,9 @@
     "quiz": {
       "question": "df -h /data 결과 사용률이 35%로 여유가 충분한데도 새 파일을 만들 때마다 'No space left on device' 오류가 발생하고 있습니다. 가장 먼저 실행해야 할 진단 명령은 무엇인가요?",
       "choices": [
-        "free -h를 실행해 RAM 페이지 캐시 크기를 줄인다",
-        "uname -a를 실행해 커널 버전의 32비트 파일 크기 제한을 확인한다",
-        "df -i /data를 실행해 파일시스템의 inode 테이블(IUse%)이 100% 고갈되었는지 확인한다"
+        "free -h를 실행해 RAM 페이지 캐시 크기를 확인하고 drop_caches로 메모리 버퍼를 비워 디스크 공간을 확보한다",
+        "uname -a와 mount 출력을 확인해 커널 버전이 단일 디렉터리의 32비트 파일 크기 상한을 지원하는지 먼저 점검한다",
+        "df -i /data를 실행해 파일시스템의 inode 테이블(IUse%)이 100% 고갈되어 새 파일 생성이 막혔는지 확인한다"
       ],
       "answer": 2,
       "why": "작은 파일(예: 0바이트·1KB 임시 파일이나 세션 캐시)이 수백만 개 생성되면 데이터 블록 여유(df -h 35%)가 남아 있더라도 파일당 1개씩 소모되는 inode가 100% 고갈되어 새 파일을 만들 수 없게 됩니다."
@@ -733,7 +733,7 @@
   },
   {
     "view": "C3-07",
-    "title": "실습 15: ss -lntp와 ulimit -n으로 FD 한도 · 소켓 백로그 큐 관측",
+    "title": "ss -lntp와 ulimit -n으로 FD 한도 · 소켓 백로그 큐 관측",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (iproute2의 ss와 python3을 사용합니다.)",
     "task": "현재 프로세스의 열린 파일 디스크립터(FD) 상한(ulimit -n, /proc/$$/limits)과 커널 소켓 백로그 상한(net.core.somaxconn)을 조회합니다. 이어 socket_queue_demo.py를 실행해 작은 backlog(2)로 루프백 TCP 리스너를 띄우고 accept() 호출 전 상태에서 ss -lntp의 Recv-Q/Send-Q와 ss -antp 상태를 관측한 뒤 정상 정리합니다.",
@@ -764,7 +764,7 @@
   },
   {
     "view": "C2-07",
-    "title": "실습 16: chmod · getcap · 최소 권한과 seccomp 필터 검증",
+    "title": "chmod · getcap으로 최소 권한(Capabilities)과 seccomp 필터 검증",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (libcap2-bin 패키지의 getcap/capsh와 find를 사용합니다.)",
     "task": "/proc/self/status에서 현재 프로세스의 CapEff·CapBnd·NoNewPrivs·Seccomp 필드를 읽어 커널이 적용 중인 특권 비트마스크와 시스템 콜 필터 상태를 확인합니다. 이어 find로 SUID 바이너리 목록을 점검하고, getcap으로 확인하는 cap_net_bind_service 최소 특권이 전통 SUID(euid=0) 모델과 어떻게 다른지 검증합니다.",
@@ -792,7 +792,7 @@
   },
   {
     "view": "C3-08",
-    "title": "실습 17: unshare와 /sys/fs/cgroup으로 컨테이너 격리 원리 직접 체험",
+    "title": "unshare와 /sys/fs/cgroup으로 컨테이너 격리 원리 직접 체험",
     "env": "커널·VM",
     "start": "Linux 호스트 또는 특권이 허용된 Linux VM 터미널이 열려 있습니다. (일반 Docker 컨테이너 내부는 보안상 새 네임스페이스·cgroup 생성이 차단될 수 있습니다.)",
     "task": "unshare 명령으로 독립된 PID·UTS·Mount 네임스페이스를 직접 만들어 내부에서 새 셸이 PID 1로 보이고 호스트명도 분리되는 과정을 체험합니다. 이어 /sys/fs/cgroup의 cgroup v2 컨트롤러와 cpu.max·memory.max·pids.max 파일, 그리고 OverlayFS 계층 마운트 구문을 확인합니다.",
@@ -820,7 +820,7 @@
   },
   {
     "view": "AUX-14",
-    "title": "실습 18: 60초 Linux 1차 병목 점검 루틴 (USE 방법론 실습)",
+    "title": "60초 Linux 1차 병목 점검 루틴 (USE 방법론)",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다.",
     "task": "Brendan Gregg의 60초 Linux 성능 체크리스트를 안전하게 순차 실행하는 use_60s_check.sh 스크립트를 실행하고, uptime·dmesg·vmstat·mpstat·free·df -h/df -i·ss -s 출력을 USE 방법론의 Utilization(사용률)·Saturation(포화도)·Errors(오류) 3축에 매핑해 1차 병목 후보를 좁혀 봅니다.",
@@ -851,7 +851,7 @@
   },
   {
     "view": "DYN-16",
-    "title": "실습 19 + 시뮬레이터 6: Load Average 급증 원인 (CPU 바운드 vs I/O Wait D 상태 vs Run Queue 포화) 판별",
+    "title": "Load Average 급증 원인 (CPU 바운드 vs I/O Wait D 상태 vs Run Queue 포화) 판별 (실습·시뮬레이터)",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너 터미널과 함께, 4코어 서버에서 Load Average가 18.40까지 치솟은 장애 모의 시뮬레이터가 열려 있습니다.",
     "task": "1) 로컬/컨테이너 셸에서 uptime·vmstat·mpstat·pidstat·ps wchan 명령으로 실행 대기(r)와 Uninterruptible Sleep(D 상태)을 구분해 조회합니다. 2) 아래 시뮬레이터에서 4코어 서버의 Load 18.40, r=1, b=16, %us=3%, %wa=83% 로그를 분석해 진짜 원인과 즉시 실행할 진단·조치 방향을 선택합니다.",
@@ -869,9 +869,9 @@
     "quiz": {
       "question": "4코어 Linux 서버의 uptime에서 Load Average가 18.40으로 치솟았는데, vmstat 1에서 r=1, b=16, %wa=83%로 나타났습니다. 이 수치가 의미하는 바는 무엇인가요?",
       "choices": [
-        "4개 CPU 코어가 모두 유저 공간 무한 루프 연산으로 100% 포화되어 스레드 18개가 런큐에 줄 서 있다",
-        "CPU 실행 대기열(r=1)은 여유롭지만, 디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개가 Load에 합산되었다",
-        "타이머 인터럽트 주기가 고장 나 Load Average가 실제 값보다 16배 부풀려져 계산되고 있다"
+        "4개 CPU 코어가 모두 유저 공간 무한 루프 연산으로 100% 포화되면서 실행 대기 스레드 18개가 런큐에 줄 서 있다",
+        "실행 대기열(r=1)은 여유롭지만 디스크 I/O 완료를 기다리는 Uninterruptible Sleep(D) 프로세스 16개가 Load에 합산되었다",
+        "하드웨어 타이머 인터럽트 주기가 밀리면서 커널의 Load Average 지수 이동 평균이 실제 실행 스레드 수의 16배로 부풀려졌다"
       ],
       "answer": 1,
       "why": "Linux의 Load Average에는 실행 가능(R) 상태뿐 아니라 디스크·NFS I/O를 기다리며 잠든 D 상태(vmstat의 b 열)까지 포함됩니다. r=1이고 b=16, %wa=83%라면 전형적인 스토리지 I/O 병목입니다."
@@ -911,7 +911,7 @@
       ],
       "outputs": {
         "ok": "[OK · I/O Wait(D 상태) 기반 Load 급증 원인 판별 및 스토리지 추적 완료]\n$ iostat -xz 1\nDevice  r/s    w/s    rkB/s    wkB/s  await  aqu-sz  %util\nnvme0n1 110.0  420.0  8420.0  49200.0 184.20   15.80  99.80\n\n- 원인 확정: Run Queue(r=1)는 여유롭지만 16개 워커가 io_schedule(D 상태)에서 대기해 Load 18.40이 발생했습니다.\n- 조치 결과: iostat -xz 1과 pidstat -d 1로 batch-ingestor의 과도한 동기 쓰기를 특정해 배치 크기·io.max를 제한하자 Load Average가 1.40으로 정상 복구되었습니다.",
-        "bad_cause": "[FAIL · Load Average 해석 오류 (CPU 연산 포화가 아님)]\n- 관측: vmstat에서 CPU 실행 대기열 r=1, %us=3%이고 %id(유휴+대기)가 남아 있는 반면 b=16, %wa=83%입니다.\n- 핵심 단서: Linux는 R 상태뿐 아니라 디스크 I/O 대기 중인 D 상태(io_schedule) 16개도 Load에 더합니다.\n- 해결: 원인을 '디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개 합산'으로 선택하세요.",
+        "bad_cause": "[FAIL · Load Average 해석 오류 (CPU 연산 포화가 아님)]\n- 관측: vmstat에서 CPU 실행 대기열 r=1, %us=3%이고 %id(순수 유휴)가 남아 있는 반면 b=16, %wa=83%입니다.\n- 핵심 단서: Linux는 R 상태뿐 아니라 디스크 I/O 대기 중인 D 상태(io_schedule) 16개도 Load에 더합니다.\n- 해결: 원인을 '디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개 합산'으로 선택하세요.",
         "bad_action": "[FAIL · 잘못된 대응 방향 (CPU 증설 무효 또는 D 상태 kill -9 불가)]\n- 원인: I/O 대기 중에는 CPU 코어를 2배 늘려도 디스크 await가 줄지 않으며, D 상태(Uninterruptible) 프로세스는 커널 I/O가 끝나기 전까지 SIGKILL(kill -9)을 전달해도 즉시 죽지 않습니다.\n- 해결: iostat -xz 1과 pidstat -d 1로 디스크 포화와 I/O 주범 프로세스를 확인해 스토리지 병목을 해소하세요.",
         "bad": "[FAIL · Load 급증 원인 및 진단 조치 불일치]\n- D 상태 16개 합산 원인과 iostat -xz 1 + pidstat -d 1 기반 스토리지 병목 추적을 함께 선택해야 합니다."
       }
@@ -919,7 +919,7 @@
   },
   {
     "view": "DYN-17",
-    "title": "실습 20 + 시뮬레이터 7: 페이지 캐시 정상 사용 vs 실제 메모리 누수 · 스래싱 판별",
+    "title": "페이지 캐시 정상 사용 vs 실제 메모리 누수 · 스래싱 판별 (실습·시뮬레이터)",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너 셸과 함께, 두 대의 16GB 서버 메모리 지표를 비교 판별하는 브라우저 모의 시뮬레이터가 열려 있습니다.",
     "task": "1) free -h, vmstat 1 5, ps aux --sort=-rss, /proc/<pid>/smaps_rollup, dmesg OOM 검색으로 실제 여유 메모리와 익명 RSS 추세를 읽는 법을 확인합니다. 2) 아래 시뮬레이터에서 Server A(free 310M, available 13.1G)와 Server B(available 420M, si/so 폭주, api-worker RSS 증가)를 정확히 비교 판별하고 안전한 격리 조치를 선택합니다.",
@@ -987,7 +987,7 @@
   },
   {
     "view": "DYN-18",
-    "title": "실습 21: df -i, lsof +L1, iostat 디스크 공간 · inode · iowait 종합 진단",
+    "title": "df -i · lsof +L1 · iostat으로 디스크 공간 · inode · iowait 종합 진단",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (lsof와 sysstat 패키지의 iostat·pidstat을 사용합니다.)",
     "task": "ENOSPC 장애를 가르는 3종 검사(df -h 블록 사용률, df -i inode 사용률, du -xhd 1 vs lsof +L1 삭제된 열린 파일)를 한 번에 점검하고, 이어 iostat -xz 1 3과 pidstat -d 1 3으로 블록 디바이스 지연(await)과 과다 I/O 주범 프로세스를 추적합니다.",
@@ -1015,7 +1015,7 @@
   },
   {
     "view": "DYN-19",
-    "title": "실습 22 + 시뮬레이터 8: 먹통 프로세스(Hang) strace · wchan · /proc/<pid>/fd 단서 판별",
+    "title": "먹통 프로세스(Hang) strace · wchan · /proc/<pid>/fd 단서 판별 (실습·시뮬레이터)",
     "env": "Linux·Docker",
     "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너(--cap-add=SYS_PTRACE) 셸과 함께, order-api(PID 7721) Hang 장애 시뮬레이터가 열려 있습니다.",
     "task": "1) ps -eo pid,stat,wchan:24,comm, /proc/<pid>/fd, /proc/<pid>/limits, ss -tnp, strace 명령으로 응답 없는 프로세스의 커널 대기 함수와 FD·소켓 한도를 확인합니다. 2) 아래 시뮬레이터에서 CPU 0.2% 상태로 연결이 멈춘 order-api(PID 7721)의 strace EMFILE 오류와 980개 CLOSE-WAIT 소켓 단서를 보고 근본 원인과 올바른 해결 조합을 선택합니다.",
@@ -1033,9 +1033,9 @@
     "quiz": {
       "question": "응답 없는 프로세스에 대해 ps -eo pid,stat,wchan:24,comm을 조회했을 때 STAT이 S이고 wchan이 futex_wait_queue 또는 ep_poll로 고정되어 있다면 무엇을 의미하나요?",
       "choices": [
-        "프로세스가 이미 종료되어 좀비 슬롯만 남았으므로 부모 프로세스를 즉시 종료해 수거해야 한다",
-        "유저 공간 락 대기(futex) 또는 이벤트 대기(epoll_wait) 상태로 커널 대기 큐에 잠들어 있으므로 strace나 스레드 스택으로 원인을 좁혀야 한다",
-        "해당 프로세스가 디스크 Uninterruptible Sleep(D) 상태에 빠졌으므로 kill -9로 즉시 강제 종료할 수 있다"
+        "프로세스가 이미 종료되어 좀비 슬롯만 남은 상태이므로 PPID를 찾아 부모 프로세스를 종료하고 wait() 수거를 유도해야 한다",
+        "락 대기(futex)나 이벤트 대기(epoll_wait)로 커널 대기 큐에 잠들어 있으므로 strace나 스레드 스택으로 원인을 좁혀야 한다",
+        "프로세스가 디스크 Uninterruptible Sleep(D) 상태에 빠졌으므로 즉시 kill -9(SIGKILL)를 보내 커널 대기 큐에서 강제 종료한다"
       ],
       "answer": 1,
       "why": "wchan은 커널 내부에서 프로세스가 대기 중인 함수 이름을 보여 줍니다. futex_wait_queue는 유저 락·조건변수 대기, ep_poll은 epoll_wait 대기를 뜻하며 S 상태이므로 strace나 gdb 스레드 스택으로 멈춘 원인을 추적할 수 있습니다."
@@ -1083,7 +1083,7 @@
   },
   {
     "view": "AUX-15",
-    "title": "실습 23: perf · Flame Graph · eBPF 관측 계층 비교 및 56페이지 종합 마무리",
+    "title": "perf · Flame Graph · eBPF 관측 계층 비교 및 56페이지 종합 점검",
     "env": "커널·VM",
     "start": "Linux 호스트 또는 root/BPF 권한과 커널 debugfs/tracefs가 허용된 Linux VM 터미널이 열려 있습니다.",
     "task": "1) 무부하 정적 카운터(procfs /proc/stat) 2) 매 호출을 중단시키는 ptrace 기반 strace -c 3) PMU 주기 샘플링 perf stat/perf record(-F 99 -g) 4) 커널 Verifier와 BPF 맵 집계 기반 bpftrace 4개 관측 계층을 차례로 실행·비교하며 56페이지 OS Atlas 전체 학습을 마무리합니다.",
@@ -1101,9 +1101,9 @@
     "quiz": {
       "question": "바쁜 운영 서버에서 특정 시스템 콜 빈도를 측정할 때 strace -c 대신 eBPF(bpftrace)를 사용하는 가장 핵심적인 기술적 이점은 무엇인가요?",
       "choices": [
-        "eBPF는 사용자 프로세스에 매 시스템 콜마다 SIGSTOP을 걸어 ptrace로 덤프하므로 출력이 더 길고 자세하기 때문이다",
-        "eBPF는 커널 Verifier 검사를 건너뛰고 Ring 3 사용자 모드에서 직접 하드웨어 인터럽트 벡터를 수정하기 때문이다",
-        "eBPF 프로그램은 Verifier 안전성 검증과 JIT 컴파일 후 커널 내부 BPF 맵에 카운트를 직접 집계하므로, ptrace 왕복 중단 없이 초저부하로 관측할 수 있기 때문이다"
+        "eBPF는 대상 프로세스에 매 시스템 콜마다 SIGSTOP을 걸어 ptrace로 레지스터를 덤프하므로 출력이 더 빠르고 상세하기 때문이다",
+        "eBPF는 커널 Verifier 검사를 생략하고 Ring 3 사용자 모드에서 하드웨어 PMU 카운터와 인터럽트 벡터를 직접 수정하기 때문이다",
+        "eBPF는 Verifier 검증과 JIT 컴파일 후 커널 BPF 맵에 직접 집계하므로 ptrace 왕복 중단 없이 초저부하로 관측할 수 있기 때문이다"
       ],
       "answer": 2,
       "why": "strace는 매 시스템 콜 진입·복귀마다 프로세스를 멈춰 ptrace 문맥 전환 부하를 줍니다. 반면 eBPF는 Verifier로 안전성을 증명한 바이트코드를 커널 내 JIT 실행해 BPF 맵에만 카운트를 누적하므로 운영 서버에서도 오버헤드가 극히 작습니다."

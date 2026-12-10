@@ -8,8 +8,20 @@
     "summary": "프로세스가 fork()로 생성되어 실행 대기(Ready), 실행(Running), 대기·차단(Blocked), 좀비(Zombie)를 거쳐 wait()로 회수 완료되기까지의 상태 전이와 커널 준비·대기 큐, PCB(task_struct)의 협력 구조를 다룹니다.",
     "chapter": "운영체제 위에서 실행되는 모든 프로그램은 태어나서 CPU를 얻고 I/O를 기다리다가 종료되어 회수되는 생명주기를 따릅니다. OS 커널은 각 작업의 상태를 `PCB(task_struct)`에 기록하고 준비 큐와 대기 큐 사이로 이동시키며 한정된 CPU 코어를 다중 프로세스에 배분합니다.\n\n#### 동작과 관계\n\n`fork()`나 `clone()` 시스템 콜이 호출되면 커널은 먼저 생성(New) 상태에서 `task_struct`와 주소 공간 매핑을 초기화한 뒤, 즉시 실행할 수 있는 준비(Ready) 상태로 전환해 코어별 준비 큐(`Runqueue`)에 등록합니다. 스케줄러가 준비 큐에서 작업을 선택해 CPU 코어에 올리면 비로소 실행(Running) 상태가 됩니다.\n\n실행 중이던 프로세스는 두 가지 경로로 코어를 내려놓습니다. 타이머 인터럽트로 할당 시간이 만료되면 선점되어 다시 준비 큐로 돌아가고, 디스크 I/O나 락 대기를 만나면 스스로 CPU를 반납한 채 사건별 대기 큐(`Wait Queue`)의 차단(Blocked) 상태로 잠듭니다. 이후 완료 인터럽트나 락 해제가 일어나면 커널이 웨이크업으로 태스크를 다시 준비 큐로 깨웁니다.\n\n- **종료와 수거 분리**: 자식이 `exit()`를 호출해도 즉시 사라지지 않고 종료 코드를 남긴 좀비(Zombie) 상태에 머물며, 부모가 `wait()`로 수거해야만 회수 완료 단계에 이릅니다.\n- **내부 구조 드릴다운**: `PCB (task_struct)`, `생성 (New)`, `준비 큐 (Runqueue)`를 더블클릭하거나 `Shift+Enter`를 누르면 각각 커널 자료구조(`C3-01`), 생성·교체 흐름(`DYN-03`), Linux 스케줄러(`C3-02`)로 바로 진입합니다.\n\n#### 핵심 구분\n\n**실행 대기(Ready)와 대기·차단(Blocked)은 모두 당장 CPU를 쓰지 않지만 원인이 전혀 다릅니다.** 실행 대기 상태는 필요한 자원을 모두 갖추고 다른 작업이 코어를 비워 주기만 기다리는 상태이므로 Linux `ps` 명령에서 실행 중 상태와 함께 `R`로 묶여 표시됩니다.\n\n반면 대기·차단 상태는 디스크 I/O 응답이나 뮤텍스 해제 같은 외부 사건을 기다리는 수면 상태로 `ps`에서 `S`(시그널 깨움 가능) 또는 `D`(디스크 I/O 대기 등 시그널 불가)로 구분됩니다. 또한 좀비(`Z`)는 이미 실행이 끝나 메모리와 파일 자원을 반납한 상태이므로 `SIGKILL`로도 제거할 수 없으며 부모의 `wait()` 호출이 있어야 회수됩니다.",
     "docsKeywords": "man 1 ps, man 2 fork, man 2 wait, man 5 proc",
-    "refs": ["ostep", "kernel_docs", "man_ps", "man_fork", "man_wait"],
-    "related": ["C2-01", "C3-01", "DYN-03", "DYN-04", "C3-02"],
+    "refs": [
+      "ostep",
+      "kernel_docs",
+      "man_ps",
+      "man_fork",
+      "man_wait"
+    ],
+    "related": [
+      "C2-01",
+      "C3-01",
+      "DYN-03",
+      "DYN-04",
+      "C3-02"
+    ],
     "faqs": [
       [
         "ps 출력에서 Ready와 Running을 따로 구분해서 볼 수 있나요?",
@@ -57,38 +69,96 @@
       {
         "id": "g-active",
         "label": "활성 · 실행 상태 (생성 · TASK_RUNNING)",
-        "nodes": ["state_new", "state_ready", "state_running"],
+        "nodes": [
+          "state_new",
+          "state_ready",
+          "state_running"
+        ],
         "tone": "green"
       },
       {
         "id": "g-pcb",
         "label": "커널 제어 블록",
-        "nodes": ["pcb"],
+        "nodes": [
+          "pcb"
+        ],
         "tone": "purple"
       },
       {
         "id": "g-queues",
         "label": "커널 스케줄링 큐 · 차단 상태",
-        "nodes": ["ready_queue", "state_blocked", "wait_queue"],
+        "nodes": [
+          "ready_queue",
+          "state_blocked",
+          "wait_queue"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-exit",
         "label": "종료 · 회수 상태 (Exit · Reap)",
-        "nodes": ["state_zombie", "state_terminated"],
+        "nodes": [
+          "state_zombie",
+          "state_terminated"
+        ],
         "tone": "slate"
       }
     ],
     "nodes": [
-      { "id": "state_new", "col": 0, "row": 0, "tone": "green" },
-      { "id": "state_ready", "col": 1, "row": 0, "tone": "green" },
-      { "id": "state_running", "col": 2, "row": 0, "tone": "green" },
-      { "id": "state_zombie", "col": 3, "row": 0, "tone": "slate" },
-      { "id": "pcb", "col": 0, "row": 1, "tone": "purple" },
-      { "id": "ready_queue", "col": 1, "row": 1, "tone": "blue" },
-      { "id": "state_blocked", "col": 2, "row": 1, "tone": "amber" },
-      { "id": "state_terminated", "col": 3, "row": 1, "tone": "slate" },
-      { "id": "wait_queue", "col": 2, "row": 2, "tone": "blue" }
+      {
+        "id": "state_new",
+        "col": 0,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "state_ready",
+        "col": 1,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "state_running",
+        "col": 2,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "state_zombie",
+        "col": 3,
+        "row": 0,
+        "tone": "slate"
+      },
+      {
+        "id": "pcb",
+        "col": 0,
+        "row": 1,
+        "tone": "purple"
+      },
+      {
+        "id": "ready_queue",
+        "col": 1,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "state_blocked",
+        "col": 2,
+        "row": 1,
+        "tone": "amber"
+      },
+      {
+        "id": "state_terminated",
+        "col": 3,
+        "row": 1,
+        "tone": "slate"
+      },
+      {
+        "id": "wait_queue",
+        "col": 2,
+        "row": 2,
+        "tone": "blue"
+      }
     ],
     "edges": [
       {
@@ -210,8 +280,20 @@
     "summary": "Linux 커널이 모든 프로세스와 스레드를 표현하는 핵심 자료구조 task_struct의 내부 구성(식별자·계층, 레지스터 문맥, 커널 스택, 스케줄 엔티티, mm_struct 메모리 맵, 파일 디스크립터 테이블, 시그널 상태)을 해부합니다.",
     "chapter": "교과서에서 프로세스 제어 블록(PCB)이라고 부르는 개념은 Linux 커널에서 `include/linux/sched.h`에 정의된 `struct task_struct`로 구현됩니다. 프로세스 하나를 실행·중단·재개하거나 스레드끼리 자원을 공유하는 모든 커널 동작은 바로 이 구조체 안의 필드와 포인터를 읽고 수정하는 과정입니다.\n\n#### 동작과 관계\n\n중심의 `task_struct`는 세 갈래 핵심 자원을 가리킵니다. 왼쪽의 **실행 문맥·커널 스택** 영역에는 사용자 모드에서 선점되거나 트랩에 들어갈 때 백업하는 CPU 레지스터(`thread_struct`, 커널 스택의 `pt_regs`)와 16KB 고정 크기 커널 스택이 자리합니다.\n\n가운데 축에는 `PID·TGID·PPID` 식별자와 부모-자식 연결 리스트, 그리고 CFS·EEVDF 스케줄러가 `vruntime`과 가중치를 추적하는 `sched_entity`가 내장됩니다. 오른쪽의 **공유 자원 포인터**는 가상 주소 공간(`mm_struct`), 열린 파일 디스크립터 테이블(`files_struct`), 시그널 마스크와 핸들러 표(`sighand_struct`)를 연결합니다.\n\n- **프로세스 vs 스레드 구별**: 새 프로세스(`fork`)는 독자적 `mm_struct`와 `files_struct`를 가리키지만, 같은 프로세스의 스레드(`pthread_create`)는 별도 `task_struct`와 커널 스택을 가지면서도 오른쪽 `mm_struct`·`files_struct`·`sighand` 포인터를 부모 스레드와 공유합니다.\n- **실시간 관측**: Linux의 `/proc/<pid>/status`, `/proc/<pid>/maps`, `/proc/<pid>/fd`는 커널이 바로 이 `task_struct` 내부 필드를 사용자에게 텍스트와 심볼릭 링크로 노출한 창구입니다.\n\n#### 핵심 구분\n\n학습자들이 자주 묻는 점은 **Linux 커널에 프로세스 구조체와 스레드 구조체가 따로 존재하는가**입니다. 답은 '아니오'입니다. Linux 커널은 단일 실행 흐름이든 멀티스레드 프로세스든 모두 동일한 `task_struct` 인스턴스 하나로 관리합니다.\n\n사용자 공간에서 `getpid()`로 부르는 프로세스 ID는 실제로 `task_struct`의 `tgid`(Thread Group ID)이고, 각 스레드의 고유 번호인 `gettid()`는 커널 내부의 `pid` 필드에 해당합니다. 따라서 커널 스케줄러는 프로세스 전체가 아니라 개별 `task_struct` 안의 `sched_entity`를 단위로 CPU 코어를 배분합니다.",
     "docsKeywords": "man 5 proc, man 2 getpid, man 2 gettid, man 1 pstree",
-    "refs": ["kernel_docs", "man_proc", "man_ps", "ostep"],
-    "related": ["C2-02", "DYN-03", "AUX-01", "DYN-04", "C3-02", "DYN-05"],
+    "refs": [
+      "kernel_docs",
+      "man_proc",
+      "man_ps",
+      "ostep"
+    ],
+    "related": [
+      "C2-02",
+      "DYN-03",
+      "AUX-01",
+      "DYN-04",
+      "C3-02",
+      "DYN-05"
+    ],
     "faqs": [
       [
         "/proc/<pid>/status를 보면 Pid와 Tgid가 함께 나오는데 왜 값이 같거나 다른가요?",
@@ -238,9 +320,9 @@
     "check": {
       "q": "같은 프로세스 안에서 pthread_create()로 생성된 두 스레드의 task_struct가 서로 공유하지 않고 각자 독립적으로 보유해야 하는 요소 조합은 무엇인가요?",
       "c": [
-        "가상 주소 공간(mm_struct)의 힙 영역과 전역 변수 포인터",
-        "열린 파일 디스크립터 테이블(files_struct)과 표준 입출력 FD 번호",
-        "고유 커널 PID(TID), 레지스터 문맥(pt_regs), 독립된 커널·사용자 스택, sched_entity"
+        "가상 주소 공간(mm_struct)의 힙 영역 경계와 전역 변수 영역의 페이지 매핑 포인터",
+        "열린 파일 디스크립터 테이블(files_struct)과 표준 입출력(0·1·2) 파일 구조체 슬롯",
+        "고유 커널 TID, 레지스터 문맥(pt_regs), 독립 커널·사용자 스택, sched_entity"
       ],
       "a": 2,
       "why": "같은 프로세스 내 스레드들은 힙·전역 변수(mm_struct)와 열린 파일(files_struct)을 공유하지만, 실행 흐름과 호출 기록이 독립적이어야 하므로 각자의 TID, 레지스터 문맥, 사용자·커널 스택, 스케줄링 단위를 따로 가집니다."
@@ -259,31 +341,82 @@
       {
         "id": "g-cpu",
         "label": "CPU 실행 문맥 · 커널 스택",
-        "nodes": ["reg_context", "kernel_stack"],
+        "nodes": [
+          "reg_context",
+          "kernel_stack"
+        ],
         "tone": "purple"
       },
       {
         "id": "g-core",
         "label": "태스크 코어 · 식별 · 스케줄링",
-        "nodes": ["pid_info", "pcb", "sched_entity"],
+        "nodes": [
+          "pid_info",
+          "pcb",
+          "sched_entity"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-res",
         "label": "공유 자원 · 메모리 · 파일 · 시그널",
-        "nodes": ["mm_struct", "fd_table", "signal_state"],
+        "nodes": [
+          "mm_struct",
+          "fd_table",
+          "signal_state"
+        ],
         "tone": "green"
       }
     ],
     "nodes": [
-      { "id": "reg_context", "col": 0, "row": 0, "tone": "purple" },
-      { "id": "pid_info", "col": 1, "row": 0, "tone": "blue" },
-      { "id": "mm_struct", "col": 2, "row": 0, "tone": "green" },
-      { "id": "kernel_stack", "col": 0, "row": 1, "tone": "purple" },
-      { "id": "pcb", "col": 1, "row": 1, "tone": "blue" },
-      { "id": "fd_table", "col": 2, "row": 1, "tone": "green" },
-      { "id": "sched_entity", "col": 1, "row": 2, "tone": "amber" },
-      { "id": "signal_state", "col": 2, "row": 2, "tone": "red" }
+      {
+        "id": "reg_context",
+        "col": 0,
+        "row": 0,
+        "tone": "purple"
+      },
+      {
+        "id": "pid_info",
+        "col": 1,
+        "row": 0,
+        "tone": "blue"
+      },
+      {
+        "id": "mm_struct",
+        "col": 2,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "kernel_stack",
+        "col": 0,
+        "row": 1,
+        "tone": "purple"
+      },
+      {
+        "id": "pcb",
+        "col": 1,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "fd_table",
+        "col": 2,
+        "row": 1,
+        "tone": "green"
+      },
+      {
+        "id": "sched_entity",
+        "col": 1,
+        "row": 2,
+        "tone": "amber"
+      },
+      {
+        "id": "signal_state",
+        "col": 2,
+        "row": 2,
+        "tone": "red"
+      }
     ],
     "edges": [
       {
@@ -378,8 +511,20 @@
     "summary": "부모 프로세스가 fork()로 자식을 만들고 Copy-on-Write(CoW)로 물리 메모리를 절약하다가 쓰기 시점에만 페이지를 복제하고, execve()로 새 ELF 바이너리를 적재해 실행한 뒤 exit() 좀비 진입과 부모 waitpid() 수거로 마무리되는 9단계 전체 흐름입니다.",
     "chapter": "Unix와 Linux가 새 프로그램을 실행하는 방식은 특이하게도 **복제(`fork`)**와 **교체(`execve`)** 두 단계로 나뉩니다. 예를 들어 `bash` 셸에서 `ls -l` 명령을 치면 셸이 자기 자신을 먼저 복제한 뒤, 자식 프로세스의 껍데기만 `ls` 실행 파일로 갈아 끼워 실행하고 종료를 기다립니다.\n\n#### 동작과 관계\n\n부모 프로세스가 `fork()`를 호출하면 커널은 자식의 `task_struct`를 새로 만들지만, 부모가 쓰던 수백 MB의 물리 RAM을 당장 통째로 복사하지는 않습니다. 대신 부모와 자식의 페이지 테이블 항목을 모두 **읽기 전용(Read-Only)으로 바꾼 뒤 같은 물리 프레임을 공유(Copy-on-Write)**시킵니다.\n\n부모나 자식 중 어느 한쪽이 변수나 스택에 쓰기를 시도하는 순간 MMU가 페이지 폴트를 일으키고, 커널은 그 시점에만 해당 4KB 페이지를 새로 할당해 복제한 뒤 쓰기 권한을 복원합니다. 이어 자식이 `execve()`를 부르면 VFS와 ELF 로더가 새 실행 파일을 읽어 기존 가상 주소 공간을 통째로 교체한 채 같은 PID로 새 프로그램을 시작합니다. 자식이 `exit()`로 끝나면 좀비(`EXIT_ZOMBIE`) 상태로 남고, 부모가 `waitpid()`를 호출해야 비로소 커널이 좀비를 수거합니다.\n\n- **왜 fork와 exec를 분리할까**: `fork()` 직후 `execve()`를 부르기 직전의 짧은 구간에서 자식이 표준 출력(`FD 1`)을 파일이나 파이프로 바꾸는 입출력 리다이렉션(`ls > out.txt`)을 손쉽게 처리할 수 있기 때문입니다.\n- **고아 프로세스 처리**: 만약 부모가 `waitpid()`를 부르지 않고 먼저 종료하면 커널이 자식의 부모를 `PID 1(systemd)` 또는 지정된 `subreaper`로 재연결해 좀비 누적을 막습니다.\n\n#### 핵심 구분\n\n**`fork()`는 새 PID를 가진 프로세스 인스턴스를 하나 늘리지만 주소 공간은 부모와 동일(CoW)하게 시작하고, `execve()`는 PID와 열린 파일 디스크립터는 그대로 유지한 채 주소 공간의 코드·데이터·스택만 새 ELF 이미지로 덮어씁니다.**\n\n따라서 `execve()`가 성공하면 호출 지점 이후 코드는 메모리에 남아 있지 않으므로 원래 함수로 절대 반환하지 않으며, 오직 파일이 없거나 실행 권한이 없는 실패 시에만 `-1`과 `errno`를 돌려줍니다.",
     "docsKeywords": "man 2 fork, man 2 execve, man 2 waitpid, man 2 _exit",
-    "refs": ["ostep", "man_fork", "man_execve", "man_wait", "man_syscalls"],
-    "related": ["C2-02", "C3-01", "AUX-01", "DYN-05", "AUX-03"],
+    "refs": [
+      "ostep",
+      "man_fork",
+      "man_execve",
+      "man_wait",
+      "man_syscalls"
+    ],
+    "related": [
+      "C2-02",
+      "C3-01",
+      "AUX-01",
+      "DYN-05",
+      "AUX-03"
+    ],
     "faqs": [
       [
         "메모리를 수 GB 쓰는 프로세스가 fork()를 부르면 왜 즉시 메모리가 부족해지지 않나요?",
@@ -414,9 +559,24 @@
       "why": "fork()는 CoW로 페이지 테이블만 복제하므로 실제 쓰기가 일어나지 않은 페이지는 복사하지 않으며, execve()는 기존 PID와 열린 FD를 유지한 채 가상 주소 공간만 새 ELF 바이너리로 교체합니다."
     },
     "participants": [
-      { "id": "parent", "label": "부모 프로세스", "element": "process", "tone": "green" },
-      { "id": "kernel", "label": "OS 커널 (fork/exec)", "element": "proc_sched", "tone": "blue" },
-      { "id": "mmu", "label": "MMU · 페이지 테이블", "element": "mmu", "tone": "purple" },
+      {
+        "id": "parent",
+        "label": "부모 프로세스",
+        "element": "process",
+        "tone": "green"
+      },
+      {
+        "id": "kernel",
+        "label": "OS 커널 (fork/exec)",
+        "element": "proc_sched",
+        "tone": "blue"
+      },
+      {
+        "id": "mmu",
+        "label": "MMU · 페이지 테이블",
+        "element": "mmu",
+        "tone": "purple"
+      },
       {
         "id": "child",
         "label": "자식 프로세스",
@@ -424,7 +584,12 @@
         "tone": "amber",
         "explanation": "fork()로 부모의 메모리와 FD를 복사받아 태어나고, execve()로 새 프로그램을 실행한 뒤 exit()와 waitpid()로 수거되는 자식 프로세스 실행 흐름입니다."
       },
-      { "id": "vfs", "label": "VFS · ELF 로더", "element": "vfs", "tone": "slate" }
+      {
+        "id": "vfs",
+        "label": "VFS · ELF 로더",
+        "element": "vfs",
+        "tone": "slate"
+      }
     ],
     "steps": [
       {
@@ -528,8 +693,20 @@
     "summary": "Linux 커널의 통합 clone() 진입점 아래에서 프로세스(독립 주소 공간), 커널 1:1 스레드(공유 주소 공간·독립 스택), 그리고 커널 개입 없이 유저 런타임이 전환하는 M:N 코루틴이 자원 격리, 스케줄링 주체, 전환 비용에서 어떻게 다른지 비교합니다.",
     "chapter": "동시성 시스템을 설계할 때 가장 먼저 내리는 결정은 작업을 **프로세스**, **OS 스레드**, **코루틴(유저 스레드)** 중 어떤 단위로 실행할지 정하는 것입니다. 세 실행 단위는 모두 병행성을 표현하지만, 가상 메모리 격리 경계와 스케줄링을 책임지는 주체가 완전히 다릅니다.\n\n#### 동작과 관계\n\nLinux 커널 내부에서는 `fork()`로 만드는 프로세스와 `pthread_create()`로 만드는 OS 스레드 모두 동일한 `clone()` 시스템 콜 경로를 지나며 각각 커널 `task_struct`와 1:1로 매핑됩니다. 차이는 `clone()`에 전달하는 공유 플래그입니다. 플래그를 비우면 독자적인 가상 주소 공간을 가진 **프로세스**가 되고, `CLONE_VM`과 `CLONE_FILES`를 켜면 같은 힙과 전역 변수를 바라보는 **커널 스레드**가 됩니다.\n\n다만 커널 스레드라도 각자 서로 다른 함수를 호출해야 하므로 독립된 사용자·커널 스택과 레지스터 문맥을 보유하며, 커널 스케줄러가 타이머 인터럽트로 여러 CPU 코어에 병렬 배치합니다. 반면 아래쪽의 **코루틴(유저 스레드)**은 `clone()`을 부르지 않고 사용자 공간 런타임 스케줄러가 소수의 OS 워커 스레드 위에 수천~수만 개를 다중화(M:N)하는 구조입니다.\n\n- **메모리·문맥 전환 비용**: 프로세스는 전환 시 `CR3` 페이지 테이블 교체로 TLB 영향이 크고, OS 스레드는 주소 공간을 공유해 가볍지만 여전히 Ring 3↔0 모드 전환이 듭니다. 코루틴은 Ring 3 안에서 레지스터·스택 프레임만 바꿔 수십 나노초 수준으로 전환합니다.\n- **병렬성 vs 동시성**: 코루틴만으로는 멀티코어를 활용하지 못하며, 런타임이 코어 수만큼 OS 스레드를 띄워 그 위에서 코루틴을 분배해야 진정한 멀티코어 병렬 실행이 가능합니다.\n\n#### 핵심 구분\n\n**OS 스레드는 커널이 타이머 인터럽트로 강제 선점(Preemptive)할 수 있지만, 순수 코루틴은 커널이 존재 자체를 모르므로 자발적 양보(Cooperative `await`/채널/I/O 대기)에 의존합니다.**\n\n따라서 코루틴 하나가 `sleep()`이나 동기 블로킹 시스템 콜을 직접 호출해 OS 워커 스레드를 묶어 버리면 같은 워커 위에서 돌던 다른 수백 개 코루틴까지 함께 멈출 수 있습니다. 그래서 Go 런타임이나 Rust Tokio 같은 현대 M:N 런타임은 네트워크·파일 I/O를 논블로킹 `epoll`/`io_uring`과 결합해 대기 시점에 다른 코루틴으로 즉시 양보시킵니다.",
     "docsKeywords": "man 2 clone, man 7 pthreads, man 2 fork, man 5 proc",
-    "refs": ["ostep", "man_clone", "man_pthreads", "man_fork", "kernel_docs"],
-    "related": ["C2-02", "C3-01", "DYN-03", "DYN-04", "AUX-03"],
+    "refs": [
+      "ostep",
+      "man_clone",
+      "man_pthreads",
+      "man_fork",
+      "kernel_docs"
+    ],
+    "related": [
+      "C2-02",
+      "C3-01",
+      "DYN-03",
+      "DYN-04",
+      "AUX-03"
+    ],
     "faqs": [
       [
         "Go 고루틴이나 Python/Rust async 코루틴은 어떻게 하나의 OS 스레드에서 수만 개가 동시에 도나요?",
@@ -577,31 +754,82 @@
       {
         "id": "g-kernel-sched",
         "label": "커널 스케줄링 단위 (1:1 모델 · Ring 0 개입)",
-        "nodes": ["process", "clone_syscall", "os_thread", "pcb"],
+        "nodes": [
+          "process",
+          "clone_syscall",
+          "os_thread",
+          "pcb"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-mem",
         "label": "메모리 공유 vs 독립 실행 스택",
-        "nodes": ["shared_addr_space", "thread_stack"],
+        "nodes": [
+          "shared_addr_space",
+          "thread_stack"
+        ],
         "tone": "green"
       },
       {
         "id": "g-user-sched",
-        "label": "사용자 공간 협력적 실행 (M:N 모델 · 커널 무개입)",
-        "nodes": ["user_runtime", "coroutine"],
+        "label": "사용자 공간 협력 실행 (M:N 모델)",
+        "nodes": [
+          "user_runtime",
+          "coroutine"
+        ],
         "tone": "purple"
       }
     ],
     "nodes": [
-      { "id": "process", "col": 0, "row": 0, "tone": "slate" },
-      { "id": "clone_syscall", "col": 1, "row": 0, "tone": "blue" },
-      { "id": "os_thread", "col": 2, "row": 0, "tone": "blue" },
-      { "id": "pcb", "col": 3, "row": 0, "tone": "amber" },
-      { "id": "shared_addr_space", "col": 1, "row": 1, "tone": "green" },
-      { "id": "thread_stack", "col": 2, "row": 1, "tone": "green" },
-      { "id": "user_runtime", "col": 3, "row": 1, "tone": "purple" },
-      { "id": "coroutine", "col": 3, "row": 2, "tone": "purple" }
+      {
+        "id": "process",
+        "col": 0,
+        "row": 0,
+        "tone": "slate"
+      },
+      {
+        "id": "clone_syscall",
+        "col": 1,
+        "row": 0,
+        "tone": "blue"
+      },
+      {
+        "id": "os_thread",
+        "col": 2,
+        "row": 0,
+        "tone": "blue"
+      },
+      {
+        "id": "pcb",
+        "col": 3,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "shared_addr_space",
+        "col": 1,
+        "row": 1,
+        "tone": "green"
+      },
+      {
+        "id": "thread_stack",
+        "col": 2,
+        "row": 1,
+        "tone": "green"
+      },
+      {
+        "id": "user_runtime",
+        "col": 3,
+        "row": 1,
+        "tone": "purple"
+      },
+      {
+        "id": "coroutine",
+        "col": 3,
+        "row": 2,
+        "tone": "purple"
+      }
     ],
     "edges": [
       {
@@ -696,8 +924,19 @@
     "summary": "시스템 콜 없이 연산을 독점하던 프로세스 A를 하드웨어 타이머 인터럽트가 강제 선점해 pt_regs를 커널 스택에 저장하고, 스케줄러가 프로세스 B를 선택해 커널 스택·레지스터·CR3 페이지 테이블을 교체한 뒤 B의 실행을 재개하는 8단계 과정입니다.",
     "chapter": "운영체제가 CPU를 가상화할 때 풀어야 하는 가장 까다로운 문제는 **무한 루프에 빠진 프로세스로부터 어떻게 CPU 제어권을 안전하게 되찾아 오는가**입니다. 해결책은 하드웨어 타이머의 주기적 인터럽트와 커널의 문맥 전환(`Context Switch`) 메커니즘이 결합된 **제한적 직접 실행(Limited Direct Execution)**입니다.\n\n#### 동작과 관계\n\n사용자 프로세스 A가 `while (1)` 연산을 돌더라도 각 CPU 코어의 로컬 APIC 타이머는 수 밀리초마다 인터럽트(IRQ)를 발생시켜 CPU를 강제로 Ring 0 IDT 핸들러로 끌어들입니다. 커널 진입 코드는 즉시 프로세스 A가 쓰던 사용자 레지스터 문맥(`RIP`, `RSP`, `RFLAGS` 등)을 A의 커널 스택에 `pt_regs` 구조체로 백업합니다.\n\n이어 커널은 `scheduler_tick()`을 불러 프로세스 A의 `vruntime`을 정산하고 타임 슬라이스나 마감 시한이 지났으면 `TIF_NEED_RESCHED` 재스케줄 플래그를 세웁니다. 커널이 복귀 직전 `__schedule()`을 실행해 다음 주자인 프로세스 B를 고르면, `context_switch()`가 커널 스택과 비휘발성 레지스터를 B 것으로 바꾼 뒤 `mm_struct`가 다를 경우 MMU의 `CR3` 페이지 테이블 기준 주소까지 B의 주소 공간으로 교체합니다. 마지막으로 `iretq` 명령이 B의 `pt_regs`를 복원해 Ring 3 실행을 이어 갑니다.\n\n- **자발적 vs 비자발적 문맥 전환**: `vmstat`의 `cs` 또는 `pidstat -w`에서 `nvcswch/s`는 I/O·락 대기로 인한 자발적 전환, `nivcswch/s`는 바로 이 타이머 선점이나 고순위 태스크 깨움에 의한 비자발적 전환을 뜻합니다.\n- **직접·간접 비용**: 문맥 전환은 레지스터 저장·복원의 직접 비용(수 마이크로초)보다 `CR3` 전환에 따른 TLB 미스와 L1/L2 캐시 워밍 상실이라는 간접 비용이 훨씬 큽니다.\n\n#### 핵심 구분\n\n**문맥 전환 시 `CR3` 페이지 테이블 교체 비용은 어떤 대상을 전환하느냐에 따라 크게 다릅니다.** 서로 다른 프로세스 A→B 전환에서는 가상 주소 공간(`mm_struct`)이 바뀌므로 `CR3`를 교체해야 하며(PCID가 없거나 미스 시 TLB 재충전 필요), 같은 프로세스 내 스레드 전환에서는 `mm_struct`를 공유하므로 `CR3`를 건드리지 않아 TLB가 유지됩니다.\n\n또한 커널 스레드(`mm == NULL`)로 전환할 때도 커널 공간 상단 매핑은 모든 주소 공간에 공통으로 들어가 있으므로 직전 프로세스의 `CR3`를 그대로 빌려 쓰는 Lazy TLB 최적화를 적용합니다.",
     "docsKeywords": "man 8 vmstat, man 1 pidstat, man 7 sched, Limited Direct Execution",
-    "refs": ["ostep", "kernel_docs", "man_vmstat", "man_sched"],
-    "related": ["LAY-02", "C2-02", "C3-01", "C3-02", "AUX-01"],
+    "refs": [
+      "ostep",
+      "kernel_docs",
+      "man_vmstat",
+      "man_sched"
+    ],
+    "related": [
+      "LAY-02",
+      "C2-02",
+      "C3-01",
+      "C3-02",
+      "AUX-01"
+    ],
     "faqs": [
       [
         "프로세스 A에서 같은 프로세스 안의 스레드 B로 문맥 전환할 때도 CR3가 바뀌나요?",
@@ -739,9 +978,24 @@
         "tone": "green",
         "explanation": "CPU 코어를 점유해 User Mode에서 연산을 실행하다가 타이머 인터럽트에 의해 비자발적으로 선점되는 현재 실행 태스크 A입니다."
       },
-      { "id": "timer", "label": "하드웨어 타이머", "element": "timer_irq", "tone": "red" },
-      { "id": "trap_kern", "label": "CPU 트랩 · 커널", "element": "trap", "tone": "purple" },
-      { "id": "sched", "label": "Linux 스케줄러", "element": "cfs_sched", "tone": "blue" },
+      {
+        "id": "timer",
+        "label": "하드웨어 타이머",
+        "element": "timer_irq",
+        "tone": "red"
+      },
+      {
+        "id": "trap_kern",
+        "label": "CPU 트랩 · 커널",
+        "element": "trap",
+        "tone": "purple"
+      },
+      {
+        "id": "sched",
+        "label": "Linux 스케줄러",
+        "element": "cfs_sched",
+        "tone": "blue"
+      },
       {
         "id": "proc_b",
         "label": "다음 프로세스 B",
@@ -842,8 +1096,17 @@
     "summary": "CPU 바운드와 I/O 바운드 워크로드 앞에서 FIFO의 호위 효과, SJF/STCF의 이론적 최적성과 미래 예측 한계, 라운드 로빈(RR)의 응답 시간과 문맥 전환 균형, 그리고 이를 동적 피드백으로 결합한 MLFQ 정책을 비교합니다.",
     "chapter": "CPU 스케줄러는 상충하는 두 목표, 즉 작업이 들어와서 끝날 때까지의 평균 **반환 시간(Turnaround Time, 처리량)**과 사용자가 첫 반응을 얻기까지의 **응답 시간(Response Time, 지연)** 사이의 균형을 잡아야 합니다. 교과서와 실전 스케줄러는 이 트레이드오프를 단계적으로 해결하며 발전해 왔습니다.\n\n#### 동작과 관계\n\n가장 단순한 비선점 **FIFO(FCFS)**는 먼저 온 작업을 끝까지 실행하지만, 긴 CPU 바운드 작업 하나가 먼저 들어오면 뒤따르는 짧은 I/O 바운드 작업들이 줄줄이 기다리는 **호위 효과(Convoy Effect)**에 빠집니다. 이를 해결하려면 짧은 작업을 먼저 처리하는 **SJF / 선점형 STCF**가 평균 반환 시간 측면에서 수학적으로 최적이지만, 운영체제는 작업이 앞으로 CPU를 얼마나 쓸지 미래를 미리 알 수 없고 긴 작업이 영원히 밀리는 **기아(Starvation)** 위험을 안습니다.\n\n응답 시간을 보장하기 위해 도입된 **라운드 로빈(RR)**은 타이머 인터럽트마다 고정된 타임 퀀텀으로 작업을 순환시켜 빠른 첫 응답을 주지만, 타임 퀀텀이 너무 짧으면 문맥 전환 비용이 전체 처리량을 갉아먹습니다. 마지막 **MLFQ(다단계 피드백 큐)**는 여러 우선순위 큐를 두고 과거 행동을 관찰해 타임 퀀텀을 다 쓰는 CPU 바운드 작업은 아래 큐로 강등하고 I/O로 빨리 양보하는 대화형 작업은 높은 큐에 남겨 둠으로써 미래 예측 없이도 두 마리 토끼를 잡습니다.\n\n- **MLFQ의 안전장치**: 낮은 우선순위 큐에 내려간 CPU 바운드 작업이 계속 밀려 굶는 기아 현상을 막기 위해 주기적 **우선순위 부스트(Priority Boost)**로 모든 작업을 최상위 큐로 올려 줍니다.\n- **게임(Gaming) 방지**: 타임 퀀텀이 끝나기 1ms 전에 일부러 무의미한 I/O를 불러 높은 큐에 남으려는 악용을 막기 위해 큐 계층별 누적 사용 시간 합산으로 강등 여부를 판단합니다.\n\n#### 핵심 구분\n\n**라운드 로빈은 모든 작업에 같은 타임 퀀텀을 주어 응답 시간은 빠르지만 반환 시간은 오히려 나빠질 수 있고, SJF/STCF는 반환 시간은 최적이지만 응답 시간과 기아에 약합니다.**\n\nMLFQ는 이 두 축의 장점을 실용적으로 결합해 대화형(I/O 바운드)과 배치(CPU 바운드) 작업을 사전에 분류하지 않고도 런타임 행동만으로 자동 구분하는 기법을 확립했으며, 현대 Linux의 CFS·EEVDF 스케줄러 역시 이러한 공정성과 지연 단축 문제의식 위에서 동작합니다.",
     "docsKeywords": "man 7 sched, man 1 chrt, man 1 nice, OSTEP MLFQ",
-    "refs": ["ostep", "man_sched", "kernel_cfs"],
-    "related": ["C2-02", "DYN-04", "C3-02", "C3-01"],
+    "refs": [
+      "ostep",
+      "man_sched",
+      "kernel_cfs"
+    ],
+    "related": [
+      "C2-02",
+      "DYN-04",
+      "C3-02",
+      "C3-01"
+    ],
     "faqs": [
       [
         "라운드 로빈(RR)의 타임 퀀텀을 100µs처럼 아주 작게 설정하면 무조건 좋은가요?",
@@ -891,31 +1154,82 @@
       {
         "id": "g-workload",
         "label": "워크로드 특성 · 커널 준비 큐",
-        "nodes": ["cpu_burst", "io_burst", "ready_queue"],
+        "nodes": [
+          "cpu_burst",
+          "io_burst",
+          "ready_queue"
+        ],
         "tone": "amber"
       },
       {
         "id": "g-classic",
         "label": "기본 스케줄링 정책 · 타이머 선점",
-        "nodes": ["sched_fifo", "sched_sjf", "sched_rr", "timer_irq"],
+        "nodes": [
+          "sched_fifo",
+          "sched_sjf",
+          "sched_rr",
+          "timer_irq"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-mlfq",
         "label": "적응형 다중 큐 정책 (과거 행동 학습)",
-        "nodes": ["sched_mlfq"],
+        "nodes": [
+          "sched_mlfq"
+        ],
         "tone": "green"
       }
     ],
     "nodes": [
-      { "id": "cpu_burst", "col": 0, "row": 0, "tone": "amber" },
-      { "id": "io_burst", "col": 1, "row": 0, "tone": "green" },
-      { "id": "ready_queue", "col": 2, "row": 0, "tone": "slate" },
-      { "id": "sched_fifo", "col": 0, "row": 1, "tone": "blue" },
-      { "id": "sched_sjf", "col": 1, "row": 1, "tone": "blue" },
-      { "id": "sched_rr", "col": 2, "row": 1, "tone": "blue" },
-      { "id": "timer_irq", "col": 3, "row": 1, "tone": "red" },
-      { "id": "sched_mlfq", "col": 2, "row": 2, "tone": "green" }
+      {
+        "id": "cpu_burst",
+        "col": 0,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "io_burst",
+        "col": 1,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "ready_queue",
+        "col": 2,
+        "row": 0,
+        "tone": "slate"
+      },
+      {
+        "id": "sched_fifo",
+        "col": 0,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "sched_sjf",
+        "col": 1,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "sched_rr",
+        "col": 2,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "timer_irq",
+        "col": 3,
+        "row": 1,
+        "tone": "red"
+      },
+      {
+        "id": "sched_mlfq",
+        "col": 2,
+        "row": 2,
+        "tone": "green"
+      }
     ],
     "edges": [
       {
@@ -1019,8 +1333,20 @@
     "summary": "Linux 기본 스케줄러(CFS 및 Linux 6.6+ EEVDF)가 nice 가중치로 보정한 가상 실행 시간(vruntime)과 적격성(lag)·가상 마감을 레드-블랙 트리 실행 큐에 정렬하고, 멀티코어별 독립 런큐(Per-CPU rq)와 부하 분산기로 확장되는 내부 구조를 다룹니다.",
     "chapter": "실제 Linux 커널의 일반 프로세스 스케줄러(`SCHED_NORMAL`)는 고정된 타임 슬라이스 배열 대신 **공정한 CPU 시간 분배**를 핵심 철학으로 삼습니다. 커널 2.6.23부터 표준이었던 **CFS(Completely Fair Scheduler)**는 커널 6.6부터 응답 지연을 더 정교하게 제어하는 **EEVDF(Earliest Eligible Virtual Deadline First)**로 진화했습니다.\n\n#### 동작과 관계\n\n각 태스크의 `sched_entity`에는 `nice` 값(-20~+19)에서 환산된 가중치(`load_weight`)가 붙습니다. `APIC 타이머 인터럽트`가 `scheduler_tick()`을 부를 때마다 현재 태스크가 사용한 실제 시간에 `(NICE_0_LOAD / 태스크 가중치)` 비율을 곱해 **`vruntime`**에 더합니다. 덕분에 우선순위가 높은 음수 `nice` 태스크는 `vruntime`이 천천히 올라 더 많은 실제 CPU 시간을 받습니다.\n\n코어별 준비 큐(`Per-CPU rq`) 내부의 `cfs_rq`는 실행 가능한 태스크들을 `vruntime` 순으로 **레드-블랙 트리**에 정렬해 보관하며, 가장 왼쪽 노드 포인터(`rb_leftmost`)를 캐싱해 O(1)에 다음 태스크를 찾습니다. EEVDF에서는 여기에 **적격성(`lag >= 0`)**과 요청 시간 조각(`slice`) 기반 **가상 마감 시각(Virtual Deadline)** 개념을 추가해, 짧은 시간 조각을 요구하는 지연 민감 작업이 긴 배치 작업 뒤에 오래 밀리지 않도록 선택합니다.\n\n- **멀티코어 확장성**: 전역 단일 큐는 코어 수가 늘어날수록 락 경합과 캐시 라인 핑퐁으로 병목이 나므로, Linux는 CPU 코어마다 독립된 `struct rq`를 둡니다.\n- **부하 분산(Load Balancing)**: 한 코어의 런큐에만 작업이 몰리고 다른 코어가 놀 때, 부하 분산기가 L2/L3 캐시 토폴로지와 NUMA 비용을 따져 유휴 코어로 태스크를 이주시킵니다. 반대로 `taskset`으로 CPU 친화도를 고정하면 이주를 막고 캐시 지역성을 지킬 수 있습니다.\n\n#### 핵심 구분\n\n**전통 CFS는 단순히 `vruntime`이 가장 작은 태스크를 무조건 골랐기 때문에, 지연에 민감해 짧은 CPU 조각만 필요한 작업과 긴 배치 작업을 구분하기 어려웠습니다.**\n\nLinux 6.6+ EEVDF는 공정성(`vruntime`)을 그대로 유지하면서도 지금까지 공정 몫보다 덜 쓴 적격(`Eligible`) 태스크 가운데 **가상 마감 시각(`vruntime + slice/weight`)이 가장 빠른 태스크**를 우선 실행합니다. 그 결과 과거 CFS가 I/O 깨움 보너스 휴리스틱에 의존하던 부분을 수학적으로 일관된 모델로 대체해 꼬리 지연(Tail Latency)을 줄였습니다.",
     "docsKeywords": "man 7 sched, man 1 nice, man 1 taskset, docs.kernel.org/scheduler",
-    "refs": ["kernel_cfs", "kernel_eevdf", "man_sched", "man_nice", "man_taskset"],
-    "related": ["C2-02", "C3-01", "DYN-04", "AUX-02", "LAY-03"],
+    "refs": [
+      "kernel_cfs",
+      "kernel_eevdf",
+      "man_sched",
+      "man_nice",
+      "man_taskset"
+    ],
+    "related": [
+      "C2-02",
+      "C3-01",
+      "DYN-04",
+      "AUX-02",
+      "LAY-03"
+    ],
     "faqs": [
       [
         "nice -n -10을 주면 CPU를 독점해서 다른 프로세스가 아예 못 도나요?",
@@ -1047,9 +1373,9 @@
     "check": {
       "q": "nice=0인 태스크와 nice=5인 태스크가 하나의 코어에서 동시에 CPU 연산만 수행할 때, Linux CFS/EEVDF가 두 태스크에 CPU를 배분하는 원리로 가장 정확한 것은 무엇인가요?",
       "c": [
-        "nice=0 태스크가 종료될 때까지 100% 독점하고 nice=5 태스크는 좀비 큐에서 대기한다",
-        "두 태스크가 항상 정확히 50:50 비율로 고정된 10ms 타임 퀀텀을 라운드 로빈한다",
-        "nice=0 태스크의 가중치가 더 커서 vruntime이 더 천천히 증가하므로, 가중치 비율에 따라 nice=0 쪽에 더 많은 실제 CPU 시간이 배정된다"
+        "nice=0 태스크가 종료될 때까지 코어를 100% 독점하고 nice=5 태스크는 좀비 큐에서 무기한 대기한다",
+        "두 태스크는 nice 값과 무관하게 항상 정확히 50:50 비율로 고정된 10ms 타임 퀀텀을 라운드 로빈한다",
+        "nice=0 쪽 가중치가 커서 vruntime이 천천히 증가하므로 가중치 비율만큼 실제 CPU 시간을 더 배정받는다"
       ],
       "a": 2,
       "why": "vruntime은 실제 사용 시간에 (기준 가중치 / 태스크 가중치)를 곱해 누적합니다. nice=0(가중치 1024)은 nice=5(가중치 335)보다 가중치가 약 3배 크므로 vruntime이 1/3 속도로 올라 결과적으로 약 3:1 비율로 CPU 시간을 더 많이 받습니다."
@@ -1068,31 +1394,82 @@
       {
         "id": "g-entity",
         "label": "태스크 회계 · 우선순위 · 타이머 박동",
-        "nodes": ["sched_entity", "nice_weight", "timer_irq"],
+        "nodes": [
+          "sched_entity",
+          "nice_weight",
+          "timer_irq"
+        ],
         "tone": "amber"
       },
       {
         "id": "g-fair",
         "label": "공정성 · CFS/EEVDF 정렬 엔진",
-        "nodes": ["vruntime", "rbtree_rq", "cfs_sched"],
+        "nodes": [
+          "vruntime",
+          "rbtree_rq",
+          "cfs_sched"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-smp",
         "label": "멀티코어 확장 · SMP 부하 분산",
-        "nodes": ["percpu_rq", "load_balancer"],
+        "nodes": [
+          "percpu_rq",
+          "load_balancer"
+        ],
         "tone": "green"
       }
     ],
     "nodes": [
-      { "id": "sched_entity", "col": 0, "row": 0, "tone": "amber" },
-      { "id": "nice_weight", "col": 1, "row": 0, "tone": "amber" },
-      { "id": "timer_irq", "col": 2, "row": 0, "tone": "red" },
-      { "id": "vruntime", "col": 0, "row": 1, "tone": "blue" },
-      { "id": "rbtree_rq", "col": 1, "row": 1, "tone": "blue" },
-      { "id": "cfs_sched", "col": 2, "row": 1, "tone": "blue" },
-      { "id": "percpu_rq", "col": 1, "row": 2, "tone": "green" },
-      { "id": "load_balancer", "col": 2, "row": 2, "tone": "green" }
+      {
+        "id": "sched_entity",
+        "col": 0,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "nice_weight",
+        "col": 1,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "timer_irq",
+        "col": 2,
+        "row": 0,
+        "tone": "red"
+      },
+      {
+        "id": "vruntime",
+        "col": 0,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "rbtree_rq",
+        "col": 1,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "cfs_sched",
+        "col": 2,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "percpu_rq",
+        "col": 1,
+        "row": 2,
+        "tone": "green"
+      },
+      {
+        "id": "load_balancer",
+        "col": 2,
+        "row": 2,
+        "tone": "green"
+      }
     ],
     "edges": [
       {
@@ -1196,8 +1573,19 @@
     "summary": "kill() 시스템 콜이나 Ctrl+C로 발생한 시그널이 대상 task_struct의 pending 비트맵에 기록되고, 커널에서 사용자 모드로 복귀하는 경계에서 차단 마스크 검사(SIGKILL/SIGSTOP 예외 포함)를 거쳐 유저 스택 시그널 프레임과 핸들러 실행, rt_sigreturn 문맥 복원까지 이어지는 8단계 흐름입니다.",
     "chapter": "시그널(Signal)은 실행 중인 프로세스에게 `SIGTERM`(정상 종료 요청), `SIGINT`(`Ctrl+C` 중단), `SIGCHLD`(자식 종료), `SIGSEGV`(잘못된 메모리 접근) 같은 비동기 사건을 알리는 소프트웨어 인터럽트입니다. 시그널의 가장 흥미로운 점은 **시그널을 보낸 순간 곧바로 대상 프로세스의 핸들러 함수로 점프하지 않는다**는 것입니다.\n\n#### 동작과 관계\n\n송신 프로세스가 `kill()` 시스템 콜을 부르거나 터미널 드라이버가 `Ctrl+C`를 감지하면, 커널은 권한을 확인한 뒤 대상 `task_struct`의 **`pending` 비트맵**에 해당 시그널 비트를 켜고 대기 중이던 S 상태라면 깨워 둡니다. 실제 시그널 처리는 대상 스레드가 시스템 콜이나 타이머 인터럽트를 마치고 **커널 모드에서 사용자 모드로 복귀하기 직전**에 일어납니다.\n\n이 경계에서 커널은 `blocked` 시그널 마스크를 확인합니다. 만약 `SIGKILL(9)` 또는 `SIGSTOP(19)`이라면 사용자 핸들러로 넘기지 않고 커널이 즉시 강제 종료나 정지를 집행합니다. 반면 일반 시그널에 사용자 핸들러가 등록되어 있으면 커널은 중단된 원래 레지스터 문맥(`ucontext`)과 `rt_sigreturn` 복귀 주소를 대상 프로세스의 **유저 스택에 시그널 프레임으로 밀어 넣고** 복귀 주소를 핸들러 함수로 바꿉니다. 핸들러 실행이 끝나면 `rt_sigreturn()` 시스템 콜을 통해 원래 실행하던 지점으로 안전하게 복구됩니다.\n\n- **안전한 종료 설계**: 애플리케이션이 `SIGTERM(15)` 핸들러에서 열려 있는 DB 커넥션이나 파일을 정리한 뒤 종료(Graceful Shutdown)할 수 있는 이유가 바로 이 유저 핸들러 프레임 메커니즘 덕분입니다.\n- **재진입 위험과 Async-Signal-Safe**: 시그널 핸들러는 본래 실행 코드가 락을 쥔 도중에도 끼어들 수 있으므로 핸들러 내부에서는 `malloc()`이나 `printf()` 대신 `write()` 같은 비동기 시그널 안전 함수만 호출해야 합니다.\n\n#### 핵심 구분\n\n**프로세스가 `sigaction()`이나 `sigprocmask()`로 가로채거나 막을 수 있는 시그널과, OS가 제어권을 절대 넘기지 않는 시그널을 반드시 구분해야 합니다.**\n\n`SIGTERM`, `SIGINT`, `SIGHUP`, `SIGUSR1`은 앱이 핸들러를 등록해 사용자 정의 동작을 수행하거나 임계 구간 동안 `blocked` 마스크로 지연시킬 수 있습니다. 하지만 **`SIGKILL(9)`과 `SIGSTOP(19)`은 커널 수준에서 가로채기(Catch), 차단(Block), 무시(Ignore)가 원천적으로 금지**되어 있어 폭주한 프로세스를 최후에 강제 제어할 때 사용합니다.",
     "docsKeywords": "man 7 signal, man 2 kill, man 2 sigaction, man 2 sigreturn",
-    "refs": ["man_signal", "man_syscalls", "kernel_docs", "ostep"],
-    "related": ["LAY-02", "C2-02", "C3-01", "DYN-03", "AUX-03"],
+    "refs": [
+      "man_signal",
+      "man_syscalls",
+      "kernel_docs",
+      "ostep"
+    ],
+    "related": [
+      "LAY-02",
+      "C2-02",
+      "C3-01",
+      "DYN-03",
+      "AUX-03"
+    ],
     "faqs": [
       [
         "왜 SIGKILL(9)은 프로세스 내부에 핸들러를 등록해도 절대 잡을 수 없나요?",
@@ -1239,9 +1627,24 @@
         "tone": "slate",
         "explanation": "kill() 시스템 콜로 시그널을 보내거나 터미널 Ctrl+C(SIGINT) 입력, 또는 하드웨어 예외로 비동기 시그널 전달을 유발하는 주체입니다."
       },
-      { "id": "kernel", "label": "OS 커널", "element": "kernel", "tone": "blue" },
-      { "id": "target_pcb", "label": "대상 task_struct", "element": "signal_state", "tone": "purple" },
-      { "id": "user_stack", "label": "대상 유저 스택", "element": "user_stack", "tone": "amber" },
+      {
+        "id": "kernel",
+        "label": "OS 커널",
+        "element": "kernel",
+        "tone": "blue"
+      },
+      {
+        "id": "target_pcb",
+        "label": "대상 task_struct",
+        "element": "signal_state",
+        "tone": "purple"
+      },
+      {
+        "id": "user_stack",
+        "label": "대상 유저 스택",
+        "element": "user_stack",
+        "tone": "amber"
+      },
       {
         "id": "handler",
         "label": "시그널 핸들러",
@@ -1342,8 +1745,21 @@
     "summary": "각 프로세스가 독립 가상 주소 공간을 갖는 격리 환경에서 데이터를 교환하기 위한 IPC 방식들을 커널 버퍼 복사 경로(익명 파이프, FIFO, 유닉스 도메인 소켓, 메시지 큐), 무복사 공유 메모리(Shared Memory), 그리고 경량 비동기 알림(Signal)으로 나누어 비교합니다.",
     "chapter": "같은 프로세스 안의 스레드들은 힙과 전역 변수를 포인터로 바로 공유하지만, 서로 다른 **프로세스**는 MMU 페이지 테이블에 의해 가상 주소 공간이 완전히 격리되어 있습니다. 따라서 프로세스끼리 상태나 데이터를 주고받으려면 OS 커널이 중개하는 **IPC(Inter-Process Communication)** 메커니즘이 반드시 필요합니다.\n\n#### 동작과 관계\n\nIPC는 크게 **커널 버퍼 복사 경로**와 **직접 메모리 공유(Zero-Copy) 경로**, 그리고 **비동기 알림** 세 갈래로 나뉩니다. 아래쪽의 익명 파이프(`|`), 이름 있는 파이프(`FIFO`), 유닉스 도메인 소켓(`AF_UNIX`), 메시지 큐(`POSIX mq`)는 모두 송신 프로세스가 `write()`/`send()`로 커널 IPC 버퍼에 데이터를 복사하면 수신 프로세스가 `read()`/`recv()`로 가져가는 구조입니다. 커널이 중간 버퍼를 쥐고 있으므로 버퍼가 비거나 가득 차면 프로세스를 재워 **동기화와 역압(Backpressure)을 자동 해결**해 줍니다.\n\n반면 왼쪽 위 **공유 메모리(`shm_open` + `mmap`)**는 커널이 두 프로세스의 페이지 테이블에 **동일한 물리 RAM 프레임**을 매핑해 주는 방식입니다. 초기화 이후 데이터를 읽고 쓸 때는 시스템 콜이나 커널 메모리 복사가 전혀 일어나지 않아 대용량 전송에서 압도적으로 빠르지만, 커널이 접근 순서를 조율해 주지 않으므로 세마포어나 Futex 같은 **별도 동기화가 필수**입니다. 오른쪽 위 **시그널**은 대량 데이터 없이 이벤트 번호만 비동기로 알립니다.\n\n- **파이프 vs 유닉스 소켓 vs 메시지 큐**: 파이프·FIFO는 경계 없는 단방향 바이트 스트림이고, 유닉스 도메인 소켓은 TCP/IP 헤더 비용 없이 로컬 양방향 통신과 `SCM_RIGHTS` FD 전달까지 지원하며, 메시지 큐는 메시지 레코드 경계와 우선순위를 보존합니다.\n- **관측 도구**: 현재 프로세스가 연 파이프·FIFO·유닉스 소켓은 `lsof`나 `/proc/<pid>/fd`로, System V/POSIX 공유 메모리와 메시지 큐는 `ipcs`와 `/dev/shm`에서 확인할 수 있습니다.\n\n#### 핵심 구분\n\n**가장 빠른 IPC가 항상 최선의 선택은 아닙니다.** 공유 메모리는 커널 복사 오버헤드가 0이라 영상 프레임이나 대용량 행렬 공유에는 최고지만, 두 프로세스가 같은 메모리에 동시에 쓰다 경쟁 상태나 찢어진 읽기(Torn Read)가 발생하지 않도록 뮤텍스·세마포어를 직접 얹어야 합니다.\n\n따라서 대부분의 로컬 제어 명령과 서비스 간 요청-응답에서는 커널이 흐름 제어, 블로킹 동기화, `epoll` 이벤트 다중화까지 깔끔하게 통합해 주는 **유닉스 도메인 소켓(`AF_UNIX`)이나 파이프**가 설계와 장애 격리 면에서 훨씬 안전합니다.",
     "docsKeywords": "man 7 pipe, man 7 unix, man 7 shm_overview, man 1 ipcs, man 8 lsof",
-    "refs": ["ostep", "man_pipe", "man_unix", "man_shm_overview", "man_ipc", "man_lsof"],
-    "related": ["DYN-01", "C2-02", "DYN-03", "DYN-05", "LAY-03"],
+    "refs": [
+      "ostep",
+      "man_pipe",
+      "man_unix",
+      "man_shm_overview",
+      "man_ipc",
+      "man_lsof"
+    ],
+    "related": [
+      "DYN-01",
+      "C2-02",
+      "DYN-03",
+      "DYN-05",
+      "LAY-03"
+    ],
     "faqs": [
       [
         "127.0.0.1 루프백 TCP 소켓 대신 유닉스 도메인 소켓(AF_UNIX)을 쓰는 이유는 무엇인가요?",
@@ -1391,37 +1807,89 @@
       {
         "id": "g-shm",
         "label": "무복사 공유 (Zero-Copy)",
-        "nodes": ["ipc_shm"],
+        "nodes": [
+          "ipc_shm"
+        ],
         "tone": "green"
       },
       {
         "id": "g-proc",
         "label": "독립 주소 공간 주체",
-        "nodes": ["process"],
+        "nodes": [
+          "process"
+        ],
         "tone": "slate"
       },
       {
         "id": "g-sig",
         "label": "경량 비동기 신호",
-        "nodes": ["signal_delivery"],
+        "nodes": [
+          "signal_delivery"
+        ],
         "tone": "red"
       },
       {
         "id": "g-kcopy",
         "label": "커널 버퍼 복사 IPC (자동 동기화 · 역압 제어)",
-        "nodes": ["kernel_pipe_buf", "ipc_pipe", "ipc_fifo", "ipc_unix_sock", "ipc_mq"],
+        "nodes": [
+          "kernel_pipe_buf",
+          "ipc_pipe",
+          "ipc_fifo",
+          "ipc_unix_sock",
+          "ipc_mq"
+        ],
         "tone": "blue"
       }
     ],
     "nodes": [
-      { "id": "ipc_shm", "col": 0, "row": 0, "tone": "green" },
-      { "id": "process", "col": 1, "row": 0, "tone": "slate" },
-      { "id": "signal_delivery", "col": 2, "row": 0, "tone": "red" },
-      { "id": "kernel_pipe_buf", "col": 1, "row": 1, "tone": "blue" },
-      { "id": "ipc_pipe", "col": 0, "row": 2, "tone": "blue" },
-      { "id": "ipc_fifo", "col": 1, "row": 2, "tone": "blue" },
-      { "id": "ipc_unix_sock", "col": 2, "row": 2, "tone": "purple" },
-      { "id": "ipc_mq", "col": 3, "row": 2, "tone": "amber" }
+      {
+        "id": "ipc_shm",
+        "col": 0,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "process",
+        "col": 1,
+        "row": 0,
+        "tone": "slate"
+      },
+      {
+        "id": "signal_delivery",
+        "col": 2,
+        "row": 0,
+        "tone": "red"
+      },
+      {
+        "id": "kernel_pipe_buf",
+        "col": 1,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "ipc_pipe",
+        "col": 0,
+        "row": 2,
+        "tone": "blue"
+      },
+      {
+        "id": "ipc_fifo",
+        "col": 1,
+        "row": 2,
+        "tone": "blue"
+      },
+      {
+        "id": "ipc_unix_sock",
+        "col": 2,
+        "row": 2,
+        "tone": "purple"
+      },
+      {
+        "id": "ipc_mq",
+        "col": 3,
+        "row": 2,
+        "tone": "amber"
+      }
     ],
     "edges": [
       {

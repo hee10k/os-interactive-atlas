@@ -8,8 +8,22 @@
     "summary": "CPU가 MMIO·포트 I/O로 장치 레지스터를 제어하고, 폴링 I/O의 CPU 낭비를 인터럽트 2단 분할(Top Half Hard IRQ / Bottom Half SoftIRQ)과 DMA 디스크립터 링으로 극복하며, 문자·블록·네트워크 장치 드라이버 계층으로 연결되는 전체 입출력 구조를 조망합니다.",
     "chapter": "운영체제는 키보드와 터미널 같은 느린 바이트 스트림 장치부터 초당 수백만 건의 패킷·블록을 처리하는 NVMe SSD와 100Gbps 네트워크 카드까지 통합 관리해야 합니다. 이를 위해 Linux 커널은 CPU의 장치 제어 방식, 인터럽트 처리의 시간 분할, DMA 직접 전송, 그리고 세 가지 장치 드라이버 계층을 조합합니다.\n\n#### 동작과 관계\n\n왼쪽 **CPU ↔ 장치 제어 방식**에서 드라이버가 장치를 구동하는 기본 인터페이스는 `MMIO · 포트 I/O`입니다. CPU는 `ioremap()`으로 장치의 제어·상태 레지스터를 메모리 주소 공간에 매핑해 명령을 내립니다. 이때 완료를 기다리는 가장 단순한 방법은 `폴링 I/O(Busy-Wait)`로 상태 비트를 반복 확인하는 것이지만, 느린 장치에서는 CPU가 공회전하므로 대개 `MMIO 도어벨`로 명령과 `DMA 링` 주소를 건넨 뒤 다른 태스크로 전환합니다.\n\n오른쪽 **인터럽트 2단 분할 · DMA 엔진**에서는 장치의 `DMA 엔진 · 디스크립터 링`이 CPU 복사 개입 없이 PCIe 버스 마스터로 RAM 버퍼에 대량 데이터를 직접 옮긴 뒤 `인터럽트 컨트롤러(APIC · MSI-X)`를 통해 완료 신호를 보냅니다. CPU가 인터럽트를 받으면 먼저 `Top Half (하드웨어 ISR)`가 동일 IRQ를 마스킹한 채 최소한의 상태 확인과 ACK만 초고속으로 처리하고, 무거운 패킷 해석·블록 완료 처리는 `Bottom Half (SoftIRQ)`로 미루어 인터럽트 응답 지연을 낮춥니다.\n\n하단 **Linux 장치 드라이버 계층**은 장치 성격에 따라 세 갈래로 나뉩니다. `문자 장치 드라이버`(`/dev/tty`, `/dev/urandom`)는 페이지 캐시 없이 바이트 스트림을 직접 주고받고, `블록 디바이스`(`/dev/nvme0n1`)는 페이지 캐시·`blk-mq`·DMA를 통해 4KB 임의 접근을 지원하며, `네트워크 장치 드라이버`는 `/dev/*` 파일 대신 `net_device`와 `RX·TX DMA 링`으로 패킷을 송수신합니다.\n\n- **내부 흐름 드릴다운**: `DMA 엔진 · 디스크립터 링`이나 `Top Half`·`Bottom Half`를 더블클릭하면 디스크 DMA 완료 시퀀스(`DYN-13`)로, `네트워크 장치 드라이버`를 더블클릭하면 NIC 패킷 수신 경로(`DYN-14`)로, `블록 디바이스`를 더블클릭하면 RAID·LVM·가상 FS(`AUX-10`)로 이동합니다.\n- **I/O 다중화·최적화 연결**: 하단 연관 도식에서 I/O 모델 진화(`AUX-11`), `epoll`·소켓 버퍼(`C3-07`), Zero-Copy(`AUX-12`)를 이어서 탐색할 수 있습니다.\n\n#### 핵심 구분\n\n**Top Half(Hard IRQ)와 Bottom Half(SoftIRQ)를 둘로 쪼개는 이유는 '인터럽트 차단 시간의 극소화' 때문입니다.** Top Half는 다른 인터럽트가 막힌 채 실행되므로 여기에서 TCP 체크섬 계산이나 메모리 복사, 대기 큐 순회를 수행하면 시스템 전체의 타이머·키보드·네트워크 응답이 마비됩니다. 따라서 Top Half는 마이크로초 단위로 ACK와 SoftIRQ 예약만 남기고 빠지며, 실제 후속 처리는 인터럽트가 다시 열린 Bottom Half(`SoftIRQ` 또는 `ksoftirqd`)가 맡습니다.\n\n또한 **폴링 I/O와 인터럽트 기반 DMA는 항상 상호 배타적이지 않습니다.** 저부하에서는 인터럽트 기반 대기가 CPU 효율이 높지만, 초고속 NVMe(`io_poll`)나 100Gbps NIC(`NAPI`) 환경에서는 초당 수백만 번의 인터럽트 컨텍스트 전환 비용이 오히려 더 크므로 고부하 순간에만 제한적으로 폴링으로 전환하는 하이브리드 전략을 씁니다.",
     "docsKeywords": "docs.kernel.org/driver-api/index.html, docs.kernel.org/core-api/irq/index.html, /proc/interrupts, /proc/softirqs",
-    "refs": ["ostep", "kernel_docs", "kernel_block", "man_iostat"],
-    "related": ["C2-01", "DYN-13", "AUX-11", "C3-07", "DYN-14", "AUX-12", "C2-05", "LAY-02"],
+    "refs": [
+      "ostep",
+      "kernel_docs",
+      "kernel_block",
+      "man_iostat"
+    ],
+    "related": [
+      "C2-01",
+      "DYN-13",
+      "AUX-11",
+      "C3-07",
+      "DYN-14",
+      "AUX-12",
+      "C2-05",
+      "LAY-02"
+    ],
     "faqs": [
       [
         "하드웨어 인터럽트(Top Half) 내부에서는 왜 mutex_lock()이나 sleep()을 호출하면 안 되나요?",
@@ -36,9 +50,9 @@
     "check": {
       "q": "Linux 커널이 하드웨어 인터럽트 처리를 Top Half(Hard IRQ)와 Bottom Half(SoftIRQ) 두 단계로 분할해 설계한 가장 핵심적인 이유는 무엇인가요?",
       "c": [
-        "Top Half는 사용자 공간(Ring 3)에서 실행되므로 Ring 0 커널 권한으로 전환할 시간이 필요하기 때문에",
-        "인터럽트가 차단된 Top Half 실행 시간을 최소(상태 확인·ACK·예약)로 줄이고, 무거운 데이터·프로토콜 처리는 인터럽트가 허용된 Bottom Half로 미루기 위해",
-        "DMA 컨트롤러가 한 번에 1바이트씩만 RAM에 쓸 수 있어 SoftIRQ가 매 바이트를 다시 조립해야 하기 때문에"
+        "모든 장치가 인터럽트 없이 CPU 폴링만으로 1바이트씩 복사해야 하드웨어 버스 충돌을 방지할 수 있기 때문에",
+        "블록·문자·네트워크 장치의 I/O 특성이 달라 버퍼링·랜덤 접근·패킷 처리에 맞는 드라이버 모델이 필요하므로",
+        "Linux 커널이 PCIe 버스에 연결된 NIC와 NVMe 장치의 펌웨어 바이너리를 직접 재컴파일해 조립해야 하므로"
       ],
       "a": 1,
       "why": "Top Half 실행 중에는 현재 CPU 코어의 인터럽트(또는 동일 IRQ 라인)가 마스킹되어 응답성이 떨어집니다. 따라서 긴급 ACK와 SoftIRQ 예약만 즉시 마치고 복귀한 뒤, 인터럽트가 다시 열린 Bottom Half에서 패킷 해석이나 블록 완료 처리를 수행합니다."
@@ -57,32 +71,89 @@
       {
         "id": "g-cpu-io",
         "label": "CPU ↔ 장치 제어 방식",
-        "nodes": ["polling_io", "mmio_port"],
+        "nodes": [
+          "polling_io",
+          "mmio_port"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-irq-dma",
         "label": "인터럽트 2단 분할 · DMA 엔진",
-        "nodes": ["irq_controller", "top_half_isr", "dma_controller", "bottom_half_softirq"],
+        "nodes": [
+          "irq_controller",
+          "top_half_isr",
+          "dma_controller",
+          "bottom_half_softirq"
+        ],
         "tone": "red"
       },
       {
         "id": "g-drv",
         "label": "Linux 장치 드라이버 계층",
-        "nodes": ["char_driver", "block_device", "net_driver"],
+        "nodes": [
+          "char_driver",
+          "block_device",
+          "net_driver"
+        ],
         "tone": "green"
       }
     ],
     "nodes": [
-      { "id": "polling_io", "col": 0, "row": 0, "tone": "amber" },
-      { "id": "mmio_port", "col": 0, "row": 1, "tone": "blue" },
-      { "id": "irq_controller", "col": 1, "row": 0, "tone": "red" },
-      { "id": "top_half_isr", "col": 2, "row": 0, "tone": "red" },
-      { "id": "dma_controller", "col": 1, "row": 1, "tone": "purple" },
-      { "id": "bottom_half_softirq", "col": 2, "row": 1, "tone": "blue" },
-      { "id": "char_driver", "col": 0, "row": 2, "tone": "green" },
-      { "id": "block_device", "col": 1, "row": 2, "tone": "amber" },
-      { "id": "net_driver", "col": 2, "row": 2, "tone": "green" }
+      {
+        "id": "polling_io",
+        "col": 0,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "mmio_port",
+        "col": 0,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "irq_controller",
+        "col": 1,
+        "row": 0,
+        "tone": "red"
+      },
+      {
+        "id": "top_half_isr",
+        "col": 2,
+        "row": 0,
+        "tone": "red"
+      },
+      {
+        "id": "dma_controller",
+        "col": 1,
+        "row": 1,
+        "tone": "purple"
+      },
+      {
+        "id": "bottom_half_softirq",
+        "col": 2,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "char_driver",
+        "col": 0,
+        "row": 2,
+        "tone": "green"
+      },
+      {
+        "id": "block_device",
+        "col": 1,
+        "row": 2,
+        "tone": "amber"
+      },
+      {
+        "id": "net_driver",
+        "col": 2,
+        "row": 2,
+        "tone": "green"
+      }
     ],
     "edges": [
       {
@@ -195,8 +266,21 @@
     "summary": "사용자 프로세스가 read() 호출 후 대기 큐에서 잠들면 NVMe 드라이버가 DMA 디스크립터 링과 도어벨을 등록하고, CPU 개입 없는 DMA RAM 전송 뒤 완료 IRQ가 발생해 Top Half(최소 ACK·SoftIRQ 예약) → Bottom Half(ksoftirqd 블록 완료) → 대기 큐 웨이크업으로 프로세스가 재개되는 8단계 흐름을 추적합니다.",
     "chapter": "디스크에서 4KB 또는 1MB 파일을 읽는 동안 CPU가 매 바이트를 직접 복사하며 기다린다면, 50마이크로초에서 수 밀리초의 I/O 지연 동안 수백만 클럭이 허공에 사라집니다. 현대 OS가 느린 스토리지 I/O를 다루면서도 높은 CPU 활용률을 유지하는 핵심이 바로 **비동기 대기 + DMA + 2단 인터럽트 분할**입니다.\n\n#### 동작과 관계\n\n1단계에서 **사용자 프로세스**가 페이지 캐시에 없는 데이터를 `read(fd)`로 요청하면, 커널은 스레드를 `D(Uninterruptible Sleep)` 상태로 바꾸어 대기 큐에 재우고 CPU를 다른 실행 가능 프로세스에게 즉시 넘깁니다. 2단계에서 **블록 · NVMe 드라이버**는 비어 있는 RAM 페이지 프레임의 물리 주소를 `DMA 디스크립터 링(제출 큐 SQ)`에 적어 넣고 `MMIO 도어벨` 레지스터를 울립니다.\n\n3단계에서 **DMA · 디스크 컨트롤러**는 CPU 코어 연산 개입률 0%로 PCIe 버스 마스터 권한을 사용해 디스크 블록을 RAM 물리 프레임에 직접 전송합니다. 전송이 끝나면 4단계에서 컨트롤러가 완료 큐(CQ)에 결과를 기록하고 APIC을 통해 **하드웨어 IRQ(MSI-X)**를 발생시킵니다.\n\n5단계에서 인터럽트 벡터로 진입한 **Top Half(Hard ISR)**는 현재 코어의 IRQ가 막힌 시간을 줄이기 위해 인터럽트 확인(ACK)과 완료 플래그만 기록한 뒤 곧바로 `BLOCK_SOFTIRQ`를 예약하고 복귀합니다. 이어 6단계에서 인터럽트가 다시 열린 상태로 **Bottom Half(`SoftIRQ` / 부하 시 `ksoftirqd`)**가 실행되어 `bio` 완료 콜백을 호출하고 페이지 캐시 프레임에 `PG_uptodate` 완료 표시를 합니다. 마지막으로 7단계에서 대기 큐에 잠든 스레드를 `wake_up()`으로 깨워 스케줄러 런큐(`Ready`)로 되돌리면, 8단계에서 CPU를 다시 배정받은 프로세스가 페이지 캐시 데이터를 유저 버퍼로 `copy_to_user()` 받고 실행을 재개합니다.\n\n- **CPU 개입 구간 분리**: CPU는 2단계 명령 등록(수십 나노초)과 5~7단계 완료 통지 처리(수 마이크로초)에만 잠깐 개입하고, 실제 대용량 바이트 이동이 벌어지는 3단계 동안은 완전히 다른 작업을 실행합니다.\n- **관측 포인트**: `/proc/interrupts`에서 NVMe MSI-X IRQ 분포를, `/proc/softirqs`에서 `BLOCK` 항목 빈도를 확인할 수 있습니다.\n\n#### 핵심 구분\n\n**Top Half와 Bottom Half가 서로 다른 실행 제약과 역할을 가진다는 점이 중요합니다.** Top Half(`Hard IRQ`)는 CPU의 하드웨어 인터럽트를 막고 즉시 돌기 때문에 절대로 길게 끌면 안 되며, 반대로 `Bottom Half(SoftIRQ)`는 인터럽트가 허용된 상태에서 다수의 완료된 `bio`를 일괄 정리하고 대기 중인 스레드의 `wake_up()`을 안전하게 호출합니다.\n\n만약 `SoftIRQ` 처리량이 너무 폭주해 코어를 독점하려 하면 Linux 커널은 코어별 일반 커널 스레드인 `ksoftirqd/<cpu>`로 작업을 넘겨 스케줄러가 다른 사용자 프로세스들과 공정하게 CPU를 나누도록 조율합니다.",
     "docsKeywords": "docs.kernel.org/block/blk-mq.html, /proc/interrupts, /proc/softirqs, DMA descriptor ring",
-    "refs": ["ostep", "kernel_block", "kernel_docs", "man_iostat"],
-    "related": ["C2-06", "DYN-14", "C2-05", "DYN-11", "DYN-12", "DYN-04", "LAY-02"],
+    "refs": [
+      "ostep",
+      "kernel_block",
+      "kernel_docs",
+      "man_iostat"
+    ],
+    "related": [
+      "C2-06",
+      "DYN-14",
+      "C2-05",
+      "DYN-11",
+      "DYN-12",
+      "DYN-04",
+      "LAY-02"
+    ],
     "faqs": [
       [
         "DMA 전송이 진행되는 3단계 동안 CPU 코어는 멈춰서 기다리나요?",
@@ -223,19 +307,44 @@
     "check": {
       "q": "DMA 기반 디스크 읽기 흐름에서 디스크 컨트롤러가 RAM 페이지 캐시에 데이터 전송을 마친 뒤, Top Half(Hard ISR)가 직접 전체 완료 처리를 끝내지 않고 Bottom Half(SoftIRQ)로 넘기는 핵심 이유는 무엇인가요?",
       "c": [
-        "Top Half는 DMA 엔진이 RAM 주소를 알기 전에 미리 실행되어야 하므로 시간이 부족해서",
-        "Top Half는 CPU 레지스터에 접근할 수 없어 페이지 캐시 포인터를 읽지 못하기 때문에",
-        "Top Half는 인터럽트가 차단된 컨텍스트에서 최소 ACK·예약만 마치고 빠르게 복귀해야, 다른 하드웨어 인터럽트 응답성이 마비되지 않기 때문에"
+        "Top Half는 DMA 엔진이 물리 RAM 주소를 전달받기 전에 미리 완료되어야 해서 할당된 실행 시간이 짧으므로",
+        "Top Half는 CPU 범용 레지스터에 접근할 수 없어 페이지 캐시 포인터와 소켓 버퍼 주소를 읽지 못하기 때문에",
+        "Top Half는 인터럽트가 차단된 문맥에서 최소 ACK·예약만 끝내고 빠르게 복귀해야 다른 인터럽트가 마비되지 않는다"
       ],
       "a": 2,
       "why": "Top Half 실행 구간에서는 인터럽트가 차단되어 있어 처리 시간이 길어질수록 타이머·NIC·기타 IRQ가 지연됩니다. 따라서 Top Half는 짧은 ACK와 SoftIRQ 예약만 수행하고, 실제 bio 완료와 프로세스 웨이크업은 인터럽트가 열린 Bottom Half(SoftIRQ/ksoftirqd)에서 처리합니다."
     },
     "participants": [
-      { "id": "proc", "label": "사용자 프로세스", "element": "app", "tone": "green" },
-      { "id": "drv", "label": "블록 · NVMe 드라이버", "element": "nvme_driver", "tone": "blue" },
-      { "id": "dma_disk", "label": "DMA · 디스크 컨트롤러", "element": "dma_controller", "tone": "purple" },
-      { "id": "top_half", "label": "하드웨어 IRQ · Top Half", "element": "top_half_isr", "tone": "red" },
-      { "id": "softirq_sched", "label": "SoftIRQ · 스케줄러", "element": "bottom_half_softirq", "tone": "amber" }
+      {
+        "id": "proc",
+        "label": "사용자 프로세스",
+        "element": "app",
+        "tone": "green"
+      },
+      {
+        "id": "drv",
+        "label": "블록 · NVMe 드라이버",
+        "element": "nvme_driver",
+        "tone": "blue"
+      },
+      {
+        "id": "dma_disk",
+        "label": "DMA · 디스크 컨트롤러",
+        "element": "dma_controller",
+        "tone": "purple"
+      },
+      {
+        "id": "top_half",
+        "label": "하드웨어 IRQ · Top Half",
+        "element": "top_half_isr",
+        "tone": "red"
+      },
+      {
+        "id": "softirq_sched",
+        "label": "SoftIRQ · 스케줄러",
+        "element": "bottom_half_softirq",
+        "tone": "amber"
+      }
     ],
     "steps": [
       {
@@ -329,8 +438,21 @@
     "summary": "연결당 스레드가 멈추는 Blocking I/O와 EAGAIN 루프로 CPU를 태우는 Non-blocking 폴링, 매 호출마다 전체 FD를 O(N) 스캔하는 select/poll을 거쳐 커널 콜백으로 O(1) 이벤트를 수거하는 epoll과 SQ/CQ 공유 링 버퍼 기반 비동기 io_uring까지의 진화를 대조합니다.",
     "chapter": "동시 접속 클라이언트 10,000개(C10K) 이상을 다루는 고성능 네트워크 서버가 등장하면서, 애플리케이션이 커널에게 I/O 준비 여부를 묻고 데이터를 받아 오는 방식도 네 단계에 걸쳐 근본적으로 진화했습니다.\n\n#### 동작과 관계\n\n상단 왼쪽 **1세대: 1:1 차단 · 폴링 낭비** 모델의 출발점은 `Blocking I/O (동기 차단)`입니다. 데이터가 `소켓 수신 큐(Recv-Q)`에 올 때까지 호출 스레드가 `시스템 콜` 안에서 수면 상태로 정지하므로 구현은 가장 쉽지만, 연결 1만 개를 동시에 받으려면 스레드 1만 개(메모리와 문맥 전환 폭증)가 필요합니다. 이를 피하려 `O_NONBLOCK`을 켠 `Non-blocking I/O`는 데이터가 없을 때 스레드를 재우지 않고 즉시 `EAGAIN`을 돌려주지만, 앱이 단순 루프로 `recv()`를 반복 호출하면 불필요한 시스템 콜로 CPU 100%가 소모됩니다.\n\n상단 오른쪽 **2세대: O(N) vs O(1) 다중화** 모델은 소수의 스레드로 수많은 소켓을 감시합니다. `select · poll 다중화`는 매 호출마다 감시할 전체 FD 목록을 유저→커널로 복사하고 커널이 전체를 O(N) 스캔하므로 활성 연결이 소수여도 비용이 N에 비례해 커집니다. 이를 해결한 `epoll`은 커널 내부에 FD를 한 번만 등록하고 소켓 대기 큐 콜백으로 실제 데이터가 도착한 FD만 `rdllist`에 모아 **O(1)로 수거**합니다.\n\n하단 **커널 경계 · 공유 큐 · 3세대 `io_uring`**에서는 `epoll`마저 남은 한계를 넘어섭니다. `epoll`은 '읽을 준비가 되었다'는 통지만 줄 뿐 실제 읽고 쓰는 I/O마다 `read`/`write` 시스템 콜을 여전히 따로 불러야 하고, 일반 디스크 파일에는 비동기 효과가 제한적입니다. `io_uring`은 유저와 커널이 `mmap`으로 공유하는 **제출 큐(SQ)와 완료 큐(CQ) 링 버퍼**를 두어, 여러 소켓·디스크 I/O 요청(`SQE`)을 한 번에 일괄 제출하고(커널 `SQPOLL` 모드 시 시스템 콜 0회) `DMA 엔진`과 연계된 완료 결과(`CQE`)를 비동기로 수거합니다.\n\n- **epoll 내부 구조 연결**: `epoll`이나 `소켓 수신 큐(Recv-Q)`를 더블클릭하면 레드-블랙 트리(`rbr`), 준비 리스트(`rdllist`), `LT`/`ET` 통지 방식을 다루는 `C3-07`로 이동합니다.\n- **시스템 콜과 mmap 연결**: `시스템 콜 경계`를 더블클릭하면 트랩 왕복(`DYN-01`)을, `DMA 엔진`을 더블클릭하면 DMA 완료 흐름(`DYN-13`)을 확인할 수 있습니다.\n\n#### 핵심 구분\n\n**`select/poll`과 `epoll`의 결정적 차이는 '커널이 감시 대상을 기억하고 콜백으로 활성 FD만 추려 주는가'입니다.** `select/poll`은 상태가 없어(Stateless) 매번 수만 개 FD 배열을 커널로 다시 복사하고 전체를 순회(O(N))하지만, `epoll`은 `epoll_ctl`로 한 번 등록하면 인터럽트 콜백이 준비된 소켓만 리스트에 올려 `epoll_wait`가 활성 개수 K에만 비례하는 O(1) 비용으로 동작합니다.\n\n또한 **`epoll`(비동기 준비 통지 + 동기 I/O 실행)과 `io_uring`(진정한 비동기 제출/완료)은 계층이 다릅니다.** `epoll`은 준비된 소켓에 대해 결국 동기식 `read()/write()` 시스템 콜을 호출해야 하지만, `io_uring`은 작업 요청 자체를 공유 SQ 링에 넣어 커널이 비동기로 실행한 뒤 완료 결과만 CQ 링에 담아 돌려줍니다.",
     "docsKeywords": "man 7 epoll, man 7 io_uring, man 2 select, man 2 poll, C10K problem",
-    "refs": ["ostep", "man_epoll", "man_io_uring", "man_syscalls"],
-    "related": ["C2-06", "C3-07", "DYN-14", "AUX-12", "DYN-01", "DYN-09", "C2-02"],
+    "refs": [
+      "ostep",
+      "man_epoll",
+      "man_io_uring",
+      "man_syscalls"
+    ],
+    "related": [
+      "C2-06",
+      "C3-07",
+      "DYN-14",
+      "AUX-12",
+      "DYN-01",
+      "DYN-09",
+      "C2-02"
+    ],
     "faqs": [
       [
         "Non-blocking 소켓을 쓸 때 왜 단순 while 루프로 recv()를 돌리지 않고 epoll과 함께 쓰나요?",
@@ -378,31 +500,82 @@
       {
         "id": "g-sync-poll",
         "label": "1세대: 1:1 차단 · 폴링 낭비",
-        "nodes": ["io_blocking", "io_nonblocking"],
+        "nodes": [
+          "io_blocking",
+          "io_nonblocking"
+        ],
         "tone": "amber"
       },
       {
         "id": "g-mux",
         "label": "2세대: O(N) vs O(1) 다중화",
-        "nodes": ["io_select_poll", "io_epoll"],
+        "nodes": [
+          "io_select_poll",
+          "io_epoll"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-kernel-uring",
         "label": "커널 경계 · 공유 큐 · 3세대 io_uring",
-        "nodes": ["syscall", "dma_controller", "sock_recv_q", "io_uring_ring"],
+        "nodes": [
+          "syscall",
+          "dma_controller",
+          "sock_recv_q",
+          "io_uring_ring"
+        ],
         "tone": "green"
       }
     ],
     "nodes": [
-      { "id": "io_blocking", "col": 0, "row": 0, "tone": "amber" },
-      { "id": "io_nonblocking", "col": 1, "row": 0, "tone": "amber" },
-      { "id": "io_select_poll", "col": 2, "row": 0, "tone": "purple" },
-      { "id": "io_epoll", "col": 3, "row": 0, "tone": "green" },
-      { "id": "syscall", "col": 0, "row": 1, "tone": "slate" },
-      { "id": "dma_controller", "col": 1, "row": 1, "tone": "slate" },
-      { "id": "sock_recv_q", "col": 2, "row": 1, "tone": "blue" },
-      { "id": "io_uring_ring", "col": 3, "row": 1, "tone": "green" }
+      {
+        "id": "io_blocking",
+        "col": 0,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "io_nonblocking",
+        "col": 1,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "io_select_poll",
+        "col": 2,
+        "row": 0,
+        "tone": "purple"
+      },
+      {
+        "id": "io_epoll",
+        "col": 3,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "syscall",
+        "col": 0,
+        "row": 1,
+        "tone": "slate"
+      },
+      {
+        "id": "dma_controller",
+        "col": 1,
+        "row": 1,
+        "tone": "slate"
+      },
+      {
+        "id": "sock_recv_q",
+        "col": 2,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "io_uring_ring",
+        "col": 3,
+        "row": 1,
+        "tone": "green"
+      }
     ],
     "edges": [
       {
@@ -506,8 +679,21 @@
     "summary": "epoll_create1()이 만드는 eventpoll 내부에서 epoll_ctl()이 감시 FD를 O(log N) 레드-블랙 트리(rbr)로 관리하고, 패킷 도착 콜백이 준비 리스트(rdllist)에 이벤트를 추가하며, LT vs ET(EAGAIN 드레인 필수) 통지 방식과 TCP/IP 스택의 sk_buff, SYN/Accept 백로그, Recv-Q가 맞물리는 내부 구조를 해부합니다.",
     "chapter": "Nginx, Redis, Envoy 같은 고성능 이벤트 루프 서버가 단일 또는 소수 스레드로 수십만 개의 동시 연결을 버티는 비결은 커널 내부의 **`eventpoll` 자료구조**와 **소켓 버퍼·백로그 큐**가 맞물려 작동하기 때문입니다.\n\n#### 동작과 관계\n\n왼쪽 **epoll 커널 인스턴스 (`rbr · rdllist · 통지`)**에서는 프로세스의 `FD 테이블(files_struct)`에서 `epoll_create1()`로 `eventpoll` 객체를 만든 뒤, 감시할 소켓 FD들을 `epoll_ctl(ADD/MOD/DEL)`로 등록합니다. 커널은 이 모든 감시 항목(`epitem`)을 **`epoll 레드-블랙 트리(rbr)`**에 넣어 중복 방지와 탐색·삭제를 `O(log N)`으로 처리하며, 동시에 각 소켓의 대기 큐에 `ep_poll_callback` 콜백을 걸어 둡니다.\n\n소켓에 데이터가 도착하거나 새 연결이 수락 가능해지면 콜백이 실행되어 해당 `epitem`을 **`epoll 준비 리스트(rdllist)`** 연결 리스트에 즉시 추가하고 `epoll_wait()`로 대기 중인 스레드를 깨웁니다. 이때 **`Level vs Edge Triggered`** 통지 방식이 이벤트를 어떻게 돌려줄지 결정합니다. 기본값인 `Level-Triggered(LT)`는 소켓 수신 버퍼에 읽을 바이트가 남아 있으면 다음 `epoll_wait()`에서도 계속 알려 주지만, `Edge-Triggered(ET, EPOLLET)`는 버퍼 상태가 바뀔 때 단 한 번만 통지하므로 앱이 반드시 `O_NONBLOCK` FD에서 **`EAGAIN`이 나올 때까지 끝까지 드레인(Drain)**해야 합니다.\n\n오른쪽 **네트워크 소켓 버퍼 · 백로그 (`sk_buff · TCP/IP`)**에서는 **`커널 TCP/IP 프로토콜 스택`**이 수신 패킷의 L2·L3·L4 헤더를 **`sk_buff`**의 포인터 이동(`skb_pull`)으로 복사 없이 벗겨 낸 뒤 해당 소켓의 **`소켓 수신 큐(Recv-Q)`**에 적재하고 `epoll` 콜백을 발동시킵니다. 한편 서버 `LISTEN` 소켓에서는 **`LISTEN 백로그 · SYN 큐`**가 3-way 핸드셰이크 중인 반열린 연결(SYN 큐)과 완료된 연결(Accept 큐, `min(backlog, net.core.somaxconn)`)을 관리하며, 완료된 연결은 `LISTEN` 소켓의 `Recv-Q`에 대기하다가 `accept()`로 수거됩니다.\n\n- **내부 흐름·실전 연결**: `FD 테이블`을 더블클릭하면 파일 열기·페이지 캐시(`DYN-11`)로, `sk_buff`나 `커널 TCP/IP 스택`을 더블클릭하면 NIC 수신부터 `recv()`까지의 8단계 시퀀스(`DYN-14`)로 이동합니다.\n- **장애 단서(`ss -lntp`)**: `ss -lntp`에서 `LISTEN` 소켓의 `Recv-Q`가 `Send-Q`(백로그 한도)에 가깝게 꽉 차 있다면 `accept()` 수거 지연이나 `EMFILE` FD 고갈로 연결이 적체되고 있음을 뜻합니다.\n\n#### 핵심 구분\n\n**`epoll`의 `rbr`(레드-블랙 트리)과 `rdllist`(준비 리스트)는 역할이 완전히 다릅니다.** `rbr`은 서버가 감시 중인 전체 소켓 N개(예: 10만 개)를 유지·수정·삭제하는 검색 트리(`O(log N)`)이고, `rdllist`는 그중 지금 당장 패킷이 도착해 읽거나 쓸 수 있는 활성 소켓 K개(예: 50개)만 콜백이 모아 둔 큐이므로 `epoll_wait()`는 전체 N개를 뒤지지 않고 `rdllist`만 `O(1)`로 꺼내 반환합니다.\n\n또한 **`EPOLLET`(Edge-Triggered)에서 `read()`를 한 번만 부르고 멈추면 치명적 멈춤(Hang)이 발생할 수 있습니다.** 예를 들어 4KB가 도착해 1KB만 읽고 루프를 빠져나오면, 버퍼에 3KB가 남아 있어도 새 패킷이 오지 않는 한 ET 모드는 다시 통지하지 않습니다. 따라서 ET 모드에서는 반드시 `O_NONBLOCK` 소켓을 루프로 돌려 `EAGAIN` 반환을 확인할 때까지 완전히 비워야 합니다.",
     "docsKeywords": "man 7 epoll, man 8 ss, net.core.somaxconn, tcp_max_syn_backlog, EPOLLET EAGAIN",
-    "refs": ["ostep", "man_epoll", "man_ss", "man_lsof", "kernel_docs"],
-    "related": ["C2-06", "DYN-14", "AUX-11", "AUX-12", "C3-06", "DYN-01"],
+    "refs": [
+      "ostep",
+      "man_epoll",
+      "man_ss",
+      "man_lsof",
+      "kernel_docs"
+    ],
+    "related": [
+      "C2-06",
+      "DYN-14",
+      "AUX-11",
+      "AUX-12",
+      "C3-06",
+      "DYN-01"
+    ],
     "faqs": [
       [
         "epoll에서 Edge-Triggered(ET) 모드를 쓸 때 왜 반드시 O_NONBLOCK과 EAGAIN 루프를 강제하나요?",
@@ -534,9 +720,9 @@
     "check": {
       "q": "Linux epoll을 EPOLLET(Edge-Triggered) 모드로 사용할 때, 애플리케이션이 이벤트를 통지받은 뒤 반드시 논블로킹 소켓에서 EAGAIN이 반환될 때까지 반복해 read()/accept()를 호출해야 하는 이유는 무엇인가요?",
       "c": [
-        "EAGAIN이 반환될 때까지 읽지 않으면 epoll 레드-블랙 트리(rbr)가 자동으로 소켓을 닫아 버리기 때문에",
-        "ET 모드는 버퍼에 데이터가 남아 있어도 새 데이터 도착 등 상태 변화가 없으면 이벤트를 다시 통지하지 않으므로, 버퍼를 완전히 비우지 않으면 남은 데이터가 방치되기 때문에",
-        "ET 모드에서는 한 번의 read() 호출당 커널이 무조건 1바이트씩만 복사하도록 제한하기 때문에"
+        "EAGAIN이 반환될 때까지 읽지 않으면 epoll 레드-블랙 트리(rbr)가 타임아웃으로 소켓을 자동 닫아 버리기 때문에",
+        "ET 모드는 상태 변화가 없으면 재통지하지 않으므로, 버퍼를 다 비우지 않으면 남은 데이터가 계속 방치되기 때문에",
+        "ET 모드에서는 한 번의 read() 호출당 커널이 소켓 수신 버퍼에서 무조건 1바이트씩만 복사하도록 제한하기 때문에"
       ],
       "a": 1,
       "why": "Level-Triggered(LT)는 버퍼에 읽을 데이터가 남아 있는 동안 계속 이벤트를 주지만, Edge-Triggered(ET)는 상태 변화 시점에만 1회 통지합니다. 따라서 한 번 깨어났을 때 EAGAIN이 나올 때까지 버퍼를 완전히 드레인해야 잔여 데이터로 인한 응답 멈춤을 막을 수 있습니다."
@@ -555,25 +741,75 @@
       {
         "id": "g-epoll",
         "label": "epoll 커널 인스턴스 (rbr · rdllist · 통지)",
-        "nodes": ["fd_table", "epoll_rbtree", "epoll_lt_et", "epoll_rdllist"],
+        "nodes": [
+          "fd_table",
+          "epoll_rbtree",
+          "epoll_lt_et",
+          "epoll_rdllist"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-socket",
         "label": "네트워크 소켓 버퍼 · 백로그 (sk_buff · TCP/IP)",
-        "nodes": ["sock_recv_q", "sock_backlog", "socket_skbuff", "tcp_ip_stack"],
+        "nodes": [
+          "sock_recv_q",
+          "sock_backlog",
+          "socket_skbuff",
+          "tcp_ip_stack"
+        ],
         "tone": "amber"
       }
     ],
     "nodes": [
-      { "id": "fd_table", "col": 0, "row": 0, "tone": "green" },
-      { "id": "epoll_rbtree", "col": 1, "row": 0, "tone": "blue" },
-      { "id": "epoll_lt_et", "col": 0, "row": 1, "tone": "purple" },
-      { "id": "epoll_rdllist", "col": 1, "row": 1, "tone": "amber" },
-      { "id": "sock_recv_q", "col": 2, "row": 0, "tone": "green" },
-      { "id": "sock_backlog", "col": 3, "row": 0, "tone": "red" },
-      { "id": "socket_skbuff", "col": 2, "row": 1, "tone": "blue" },
-      { "id": "tcp_ip_stack", "col": 3, "row": 1, "tone": "slate" }
+      {
+        "id": "fd_table",
+        "col": 0,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "epoll_rbtree",
+        "col": 1,
+        "row": 0,
+        "tone": "blue"
+      },
+      {
+        "id": "epoll_lt_et",
+        "col": 0,
+        "row": 1,
+        "tone": "purple"
+      },
+      {
+        "id": "epoll_rdllist",
+        "col": 1,
+        "row": 1,
+        "tone": "amber"
+      },
+      {
+        "id": "sock_recv_q",
+        "col": 2,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "sock_backlog",
+        "col": 3,
+        "row": 0,
+        "tone": "red"
+      },
+      {
+        "id": "socket_skbuff",
+        "col": 2,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "tcp_ip_stack",
+        "col": 3,
+        "row": 1,
+        "tone": "slate"
+      }
     ],
     "edges": [
       {
@@ -677,8 +913,20 @@
     "summary": "외부 네트워크 프레임이 NIC에 도착한 뒤 DMA로 RX 링 버퍼에 적재되고, 첫 패킷 IRQ 직후 NAPI가 NIC 인터럽트를 꺼 Livelock을 막은 채 NET_RX_SOFTIRQ(ksoftirqd)로 패킷을 일괄 수거해 sk_buff L2/L3/L4 TCP/IP 검증과 Recv-Q 적재, epoll 콜백(rdllist), epoll_wait() 깨움, recv() 사용자 버퍼 복사까지 이어지는 8단계 커널 경로를 추적합니다.",
     "chapter": "웹 서버나 API 서버가 클라이언트 요청 패킷 1개를 받을 때, 네트워크 카드의 전기·광 신호가 애플리케이션의 `recv()` 버퍼로 들어오기까지는 하드웨어 DMA, 인터럽트 폭주 완화(NAPI), 커널 프로토콜 스택, 그리고 이벤트 다중화(`epoll`)가 정교하게 이어져야 합니다.\n\n#### 동작과 관계\n\n1단계에서 **네트워크 카드 NIC**가 이더넷 프레임을 수신하면 2단계에서 NIC 내장 **DMA · RX 링 버퍼**가 드라이버가 미리 RAM에 확보해 둔 수신 디스크립터 링에 CPU 개입 없이 패킷 데이터를 직접 씁니다. 만약 패킷 1개마다 CPU 하드웨어 인터럽트가 매번 울리면 초당 수백만 패킷 환경에서 CPU가 인터럽트 진입·복귀만 하다가 아무 앱도 돌리지 못하는 **인터럽트 라이브락(Livelock)**에 빠집니다.\n\n이를 막기 위해 3단계에서 첫 패킷의 Hard IRQ가 울리는 순간 **NAPI · SoftIRQ**의 Top Half가 해당 NIC의 하드웨어 인터럽트를 일시 비활성화하고 `NET_RX_SOFTIRQ`를 예약합니다. 4단계에서 `NET_RX_SOFTIRQ`(부하가 크면 `ksoftirqd` 커널 스레드)가 정해진 예산(`net.core.netdev_budget`, 기본 300개 내외)까지 RX 링 버퍼에서 밀린 패킷들을 **일괄 폴링(NAPI Poll)**으로 꺼내고 빈 링을 다시 채운 뒤, 큐가 비었을 때만 NIC IRQ를 다시 켭니다.\n\n5단계에서 **TCP/IP 스택 · `Recv-Q`**는 각 패킷을 감싼 `sk_buff`의 포인터(`skb_pull`)를 이동해 L2(이더넷)·L3(`ip_rcv`)·L4(`tcp_v4_rcv`) 헤더와 체크섬·시퀀스 번호를 검증하고 4-튜플에 맞는 소켓을 찾습니다. 6단계에서 데이터를 소켓의 `Recv-Q(sk_receive_queue)`에 적재함과 동시에 대기 큐의 `ep_poll_callback`이 실행되어 `epoll`의 `rdllist`에 해당 소켓을 추가합니다. 7단계에서 `epoll_wait()`에 잠들어 있던 **앱** 스레드가 깨어나 준비된 FD 목록을 받고, 8단계에서 `recv()`를 호출해 커널 `Recv-Q`에서 사용자 버퍼로 `copy_to_user()`(ET 모드면 `EAGAIN`까지 드레인) 복사를 마칩니다.\n\n- **NAPI의 하이브리드 지능**: 트래픽이 적을 때는 인터럽트 한 번으로 즉시 깨어나 지연을 줄이고, 폭주 시에는 자동으로 인터럽트를 끄고 일괄 폴링으로 전환해 처리량을 극대화합니다.\n- **관측 명령**: `ip -s link`로 NIC RX 드롭 여부를, `/proc/net/softnet_stat`으로 SoftIRQ 예산 초과·드롭 여부를 확인할 수 있습니다.\n\n#### 핵심 구분\n\n**`NAPI 폴링`과 애플리케이션의 `Non-blocking 폴링`은 이름에 '폴링'이 들어가지만 계층과 목적이 정반대입니다.** 앱에서 `recv()`를 무한 루프로 도는 것은 데이터가 없어도 시스템 콜을 남발하는 비효율이지만, 커널의 `NAPI 폴링`은 이미 패킷이 들어와 첫 IRQ가 울린 직후에만 인터럽트를 끄고 `RX 링 버퍼`에 쌓인 패킷 묶음을 한 번의 SoftIRQ 컨텍스트에서 싹 훑어 꺼내는 고효율 일괄 수거 기법입니다.",
     "docsKeywords": "docs.kernel.org/networking/napi.html, /proc/net/softnet_stat, man 7 epoll, man 2 recv",
-    "refs": ["kernel_docs", "man_epoll", "man_ss", "man_syscalls"],
-    "related": ["C2-06", "C3-07", "AUX-11", "AUX-12", "DYN-13", "DYN-01"],
+    "refs": [
+      "kernel_docs",
+      "man_epoll",
+      "man_ss",
+      "man_syscalls"
+    ],
+    "related": [
+      "C2-06",
+      "C3-07",
+      "AUX-11",
+      "AUX-12",
+      "DYN-13",
+      "DYN-01"
+    ],
     "faqs": [
       [
         "NAPI가 인터럽트를 끈 상태에서 계속 패킷이 밀려 들어오면 사용자 프로세스가 굶지 않나요?",
@@ -705,19 +953,44 @@
     "check": {
       "q": "고속 네트워크 환경에서 패킷이 대량으로 유입될 때 Linux NAPI(New API)가 첫 번째 패킷의 하드웨어 인터럽트 직후 NIC의 IRQ를 일시 비활성화하는 핵심 목적은 무엇인가요?",
       "c": [
-        "NIC가 DMA 대신 CPU 폴링으로만 1바이트씩 읽도록 영구 강제하기 위해",
-        "소켓의 LISTEN 백로그 큐와 epoll 레드-블랙 트리를 비우기 위해",
-        "패킷마다 반복되는 인터럽트 폭주(Livelock)를 막고 NET_RX_SOFTIRQ 폴링 루프로 RX 링의 패킷 묶음을 일괄 수거하기 위해"
+        "네트워크 카드(NIC)가 DMA 전송을 끄고 CPU 폴링만으로 1바이트씩 영구 복사하도록 강제하기 위해",
+        "패킷 수신 시 LISTEN 소켓의 백로그 큐와 epoll 레드-블랙 트리에 쌓인 이벤트를 즉시 비우기 위해",
+        "패킷마다 울리는 인터럽트 폭주(Livelock)를 막고 NET_RX_SOFTIRQ 폴링으로 RX 링 패킷을 일괄 수거하기 위해"
       ],
       "a": 2,
       "why": "초고속 트래픽에서 패킷 1개마다 Hard IRQ가 발생하면 CPU가 인터럽트 진입·복귀만 반복하는 인터럽트 라이브락에 빠집니다. NAPI는 첫 IRQ에서 NIC IRQ를 끄고 NET_RX_SOFTIRQ(또는 ksoftirqd)가 RX 링 버퍼를 일괄 폴링해 처리한 뒤 큐가 빌 때 IRQ를 다시 켭니다."
     },
     "participants": [
-      { "id": "nic", "label": "네트워크 카드 NIC", "element": "nic", "tone": "slate" },
-      { "id": "rx_dma", "label": "DMA · RX 링 버퍼", "element": "dma_controller", "tone": "purple" },
-      { "id": "napi_softirq", "label": "NAPI · SoftIRQ", "element": "napi_poll", "tone": "red" },
-      { "id": "tcp_recvq", "label": "TCP/IP 스택 · Recv-Q", "element": "tcp_ip_stack", "tone": "blue" },
-      { "id": "app_recv", "label": "앱 · epoll_wait/recv", "element": "io_epoll", "tone": "green" }
+      {
+        "id": "nic",
+        "label": "네트워크 카드 NIC",
+        "element": "nic",
+        "tone": "slate"
+      },
+      {
+        "id": "rx_dma",
+        "label": "DMA · RX 링 버퍼",
+        "element": "dma_controller",
+        "tone": "purple"
+      },
+      {
+        "id": "napi_softirq",
+        "label": "NAPI · SoftIRQ",
+        "element": "napi_poll",
+        "tone": "red"
+      },
+      {
+        "id": "tcp_recvq",
+        "label": "TCP/IP 스택 · Recv-Q",
+        "element": "tcp_ip_stack",
+        "tone": "blue"
+      },
+      {
+        "id": "app_recv",
+        "label": "앱 · epoll_wait/recv",
+        "element": "io_epoll",
+        "tone": "green"
+      }
     ],
     "steps": [
       {
@@ -811,8 +1084,22 @@
     "summary": "정적 파일을 소켓으로 전송할 때 전통적인 read()+write()(데이터 복사 4회 + 모드 전환 4회)와 mmap()+write()(복사 3회)의 비효율을 짚고, sendfile()과 Scatter-Gather DMA가 유저 공간 복사를 완전히 없애 DMA 2회·CPU 복사 0회·모드 전환 2회로 최적화하는 원리를 대조합니다.",
     "chapter": "웹 서버나 미디어 스트리밍, Kafka 브로커가 디스크의 대용량 파일을 아무런 가공 없이 네트워크 소켓으로 그대로 내보낼 때, 전통적인 `read()` + `write()` 조합은 CPU가 데이터를 옮기지도 않을 사용자 버퍼까지 불필요하게 왕복시키며 소중한 메모리 대역폭과 CPU 캐시를 오염시킵니다.\n\n#### 동작과 관계\n\n상단 왼쪽 **전통 `read+write · mmap` 경로**에서는 `사용자 앱`이 `일반 read/write` 방식으로 파일을 전송합니다. 1) `DMA 엔진`이 디스크 블록을 `OS 페이지 캐시`로 복사(DMA 1회)하고, 2) `read()`가 페이지 캐시에서 사용자 공간 버퍼로 **CPU 복사**(CPU 1회, 모드 전환 2회)합니다. 이어 3) `write()`가 같은 데이터를 사용자 버퍼에서 커널 `sk_buff` 소켓 버퍼로 다시 **CPU 복사**(CPU 2회, 모드 전환 2회)한 뒤, 4) `DMA 엔진`이 `NIC`로 전송(DMA 2회)합니다. 결국 데이터는 총 **4회 복사(DMA 2회 + CPU 2회)와 4회 모드 전환**을 겪습니다. 중간 대안인 `mmap() + write()`는 파일을 가상 주소에 매핑해 `read()`의 CPU 복사를 없애 **3회 복사(DMA 2 + CPU 1)**로 줄이지만 여전히 커널 내 소켓 복사 1회와 모드 전환 4회(및 파일 절단 시 `SIGBUS` 위험)가 남습니다.\n\n하단 **`sendfile` Zero-Copy · Scatter-Gather 경로**는 이를 근본적으로 제거합니다. 앱이 `sendfile(sock_fd, file_fd, offset, count)`를 단 1회 호출하면(**모드 전환 2회**), 데이터는 사용자 공간으로 한 바이트도 올라가지 않습니다. 특히 NIC가 **`Scatter-Gather DMA`**와 하드웨어 체크섬 오프로드를 지원하면 커널은 `OS 페이지 캐시`에서 `sk_buff`로 데이터를 복사하는 것조차 생략하고, 비연속 4KB 페이지들의 물리 주소·오프셋 목록(`skb_frag_t`)만 넘겨 `NIC`가 RAM 페이지 캐시에서 곧바로 송신하게 만듭니다. 그 결과 **CPU 복사 0회 · DMA 전송 2회 · 모드 전환 2회**라는 진정한 **Zero-Copy**가 완성됩니다.\n\n- **페이지 캐시·NIC 연결**: `OS 페이지 캐시`를 더블클릭하면 파일 읽기 경로(`DYN-11`)로, `네트워크 카드 NIC`나 `sk_buff`를 더블클릭하면 커널 네트워크 경로(`DYN-14`)로, `DMA 엔진`을 더블클릭하면 DMA 완료 흐름(`DYN-13`)으로 이동합니다.\n- **mmap 참고**: `mmap()` 자체의 가상 메모리 매핑과 페이지 폴트 동작은 `DYN-09`에서 더 자세히 볼 수 있습니다.\n\n#### 핵심 구분\n\n**Zero-Copy(`sendfile`)의 본질은 '복사가 완전히 0번'이라는 뜻이 아니라 'CPU가 관여하는 메모리 복사가 0번'이라는 뜻입니다.** 디스크에서 페이지 캐시로 올라오는 DMA 1회와 페이지 캐시에서 NIC로 나가는 DMA 1회(총 DMA 2회)는 물리 버스 이동이므로 당연히 존재합니다. 하지만 느리고 비싼 CPU 코어와 L1/L2 캐시가 바이트 복사에 묶이지 않게 해 준다는 점에서 처리량과 지연이 극적으로 개선됩니다.\n\n다만 **애플리케이션이 전송 전에 데이터를 TLS로 직접 암호화하거나 압축·파싱해야 한다면 `sendfile()`을 그대로 쓸 수 없습니다.** 데이터를 사용자 공간에서 가공해야 할 때는 사용자 접근이 필요하며(단, 커널 TLS 오프로드 `kTLS`가 활성화된 경우 예외적으로 `sendfile`과 TLS가 결합될 수 있습니다), 가공 없는 정적 파일·메시지 브로커 전송에서 Zero-Copy가 빛을 발합니다.",
     "docsKeywords": "man 2 sendfile, man 2 mmap, man 2 splice, Zero-Copy Scatter-Gather DMA kTLS",
-    "refs": ["ostep", "man_sendfile", "man_mmap", "man_syscalls", "kernel_mm"],
-    "related": ["C2-06", "DYN-14", "AUX-11", "DYN-11", "DYN-09", "LAY-03", "C2-05"],
+    "refs": [
+      "ostep",
+      "man_sendfile",
+      "man_mmap",
+      "man_syscalls",
+      "kernel_mm"
+    ],
+    "related": [
+      "C2-06",
+      "DYN-14",
+      "AUX-11",
+      "DYN-11",
+      "DYN-09",
+      "LAY-03",
+      "C2-05"
+    ],
     "faqs": [
       [
         "sendfile()을 쓰면 디스크에서 NIC까지 복사가 정말 단 1번도 안 일어나나요?",
@@ -839,9 +1126,9 @@
     "check": {
       "q": "정적 파일을 디스크에서 읽어 소켓으로 전송할 때 전통적 read()+write() 방식과 Scatter-Gather DMA를 지원하는 sendfile() Zero-Copy 방식의 복사·모드 전환 횟수 비교로 가장 정확한 것은 무엇인가요?",
       "c": [
-        "read()+write()는 총 4회 복사(DMA 2 + CPU 2)와 4회 모드 전환이 일어나고, Scatter-Gather 기반 sendfile()은 DMA 2회 · CPU 복사 0회 · 2회 모드 전환으로 줄어든다",
-        "read()+write()는 1회 복사만 일어나고, sendfile()은 보안 검사를 위해 사용자 공간에 4회 복사한다",
-        "sendfile()은 디스크 DMA마저 생략하고 디스크 섹터에서 이더넷 케이블로 전류를 직접 연결한다"
+        "read()+write()는 복사 4회(DMA 2+CPU 2)·전환 4회이지만, SG 기반 sendfile()은 DMA 2회·CPU 복사 0회·전환 2회로 줄어든다",
+        "read()+write()는 DMA 1회 복사만 일어나지만, sendfile()은 커널 보안 검사를 위해 사용자 공간 버퍼에 데이터를 4회 복사한다",
+        "sendfile()은 디스크 DMA 전송마저 생략하고 스토리지 디스크 섹터에서 이더넷 물리 케이블로 전기 신호를 직접 우회 연결한다"
       ],
       "a": 0,
       "why": "전통 read()+write()는 (1)디스크→페이지캐시 DMA, (2)페이지캐시→유저 CPU, (3)유저→소켓버퍼 CPU, (4)소켓버퍼→NIC DMA의 4회 복사와 4회 모드 전환이 발생합니다. 반면 SG-DMA 기반 sendfile()은 1번의 시스템 콜(2회 모드 전환)로 페이지 캐시 조각 포인터만 NIC DMA에 넘겨 CPU 복사 0회·DMA 2회로 전송합니다."
@@ -860,31 +1147,82 @@
       {
         "id": "g-trad",
         "label": "전통 read+write · mmap 경로 (유저 경유)",
-        "nodes": ["app", "read_write_copy"],
+        "nodes": [
+          "app",
+          "read_write_copy"
+        ],
         "tone": "red"
       },
       {
         "id": "g-kcache",
         "label": "커널 페이지 캐시 · DMA 엔진",
-        "nodes": ["page_cache", "dma_controller"],
+        "nodes": [
+          "page_cache",
+          "dma_controller"
+        ],
         "tone": "blue"
       },
       {
         "id": "g-zc",
         "label": "sendfile Zero-Copy · Scatter-Gather 경로",
-        "nodes": ["sendfile_zerocopy", "socket_skbuff", "sg_dma", "nic"],
+        "nodes": [
+          "sendfile_zerocopy",
+          "socket_skbuff",
+          "sg_dma",
+          "nic"
+        ],
         "tone": "green"
       }
     ],
     "nodes": [
-      { "id": "app", "col": 0, "row": 0, "tone": "green" },
-      { "id": "read_write_copy", "col": 1, "row": 0, "tone": "red" },
-      { "id": "page_cache", "col": 2, "row": 0, "tone": "blue" },
-      { "id": "dma_controller", "col": 3, "row": 0, "tone": "amber" },
-      { "id": "sendfile_zerocopy", "col": 0, "row": 1, "tone": "green" },
-      { "id": "socket_skbuff", "col": 1, "row": 1, "tone": "blue" },
-      { "id": "sg_dma", "col": 2, "row": 1, "tone": "purple" },
-      { "id": "nic", "col": 3, "row": 1, "tone": "slate" }
+      {
+        "id": "app",
+        "col": 0,
+        "row": 0,
+        "tone": "green"
+      },
+      {
+        "id": "read_write_copy",
+        "col": 1,
+        "row": 0,
+        "tone": "red"
+      },
+      {
+        "id": "page_cache",
+        "col": 2,
+        "row": 0,
+        "tone": "blue"
+      },
+      {
+        "id": "dma_controller",
+        "col": 3,
+        "row": 0,
+        "tone": "amber"
+      },
+      {
+        "id": "sendfile_zerocopy",
+        "col": 0,
+        "row": 1,
+        "tone": "green"
+      },
+      {
+        "id": "socket_skbuff",
+        "col": 1,
+        "row": 1,
+        "tone": "blue"
+      },
+      {
+        "id": "sg_dma",
+        "col": 2,
+        "row": 1,
+        "tone": "purple"
+      },
+      {
+        "id": "nic",
+        "col": 3,
+        "row": 1,
+        "tone": "slate"
+      }
     ],
     "edges": [
       {

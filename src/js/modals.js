@@ -723,9 +723,9 @@ Atlas.openHelp = () => {
   const total = (Atlas.C.order || []).length;
   Atlas.openModal(
     '사용 안내',
-    '<p><b>탐색</b> — 마우스 휠·핀치로 확대하고 드래그로 이동합니다. <code>+</code> 배지가 있는 항목을 더블클릭하거나 연속 확대하면 내부 구조로 드릴다운하며, 상단의 <code>↑ 상위</code> 버튼이나 축소로 복귀합니다.</p>' +
-      '<p><b>선택·키보드</b> — 항목·연결선·단계·슬롯을 클릭하거나, <code>Tab</code> 이동 후 <code>Enter</code>/<code>Space</code>로 해설을 엽니다(<code>Shift+Enter</code>는 드릴다운).</p>' +
-      '<p><b>단축키</b> — <code>/</code> 통합 검색 · <code>[</code> / <code>]</code> ' +
+    '<p><b>탐색</b>: 마우스 휠·핀치로 확대하고 드래그로 이동합니다. <code>+</code> 배지가 있는 항목을 더블클릭하거나 연속 확대하면 내부 구조로 드릴다운하며, 상단의 <code>↑ 상위</code> 버튼이나 축소로 복귀합니다.</p>' +
+      '<p><b>선택·키보드</b>: 항목·연결선·단계·슬롯을 클릭하거나, <code>Tab</code> 이동 후 <code>Enter</code>/<code>Space</code>로 해설을 엽니다(<code>Shift+Enter</code>는 드릴다운).</p>' +
+      '<p><b>단축키</b>: <code>/</code> 통합 검색 · <code>[</code> / <code>]</code> ' +
       total +
       '개 학습 순서 이동 · <code>+</code> / <code>-</code> / <code>0</code> 확대·축소·화면 맞춤 · <code>Escape</code> 패널 닫기 및 선택 해제.</p>'
   );
