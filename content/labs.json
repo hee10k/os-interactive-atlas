@@ -324,7 +324,7 @@
       "label": "Linux Kernel Lockdep · 교착 상태 검증 설계 문서",
       "url": "https://docs.kernel.org/locking/lockdep-design.html"
     },
-    "next": ["C2-03", "AUX-04"],
+    "next": ["LAY-04", "C2-03", "AUX-04"],
     "quiz": {
       "question": "두 스레드가 계좌 이체 도중 AB-BA 교착 상태에 빠졌을 때, 잠들기(sleep) 지연을 추가하는 방법 대신 전역 락 순서(Lock Ordering)를 강제해야 하는 가장 근본적인 이유는 무엇인가요?",
       "choices": [
@@ -367,6 +367,281 @@
         "bad_cond": "[FAIL · 안전하지 않은 조건 제거 선택 (데이터 손상 또는 불가능)]\n- 원인: 상호 배제를 없애면 두 스레드가 잔액을 동시에 덮어써 Lost Update(잔액 불일치)가 발생하고, OS 커널은 유저 공간 스레드의 임계 구역 도중 락을 강제 회수할 수 없습니다.\n- 해결: 계좌 ID 오름차순 락 획득으로 '순환 대기' 조건을 구조적으로 끊어야 합니다.",
         "bad_order": "[FAIL · AB-BA 순환 대기 유지됨 (__lll_lock_wait 계속 발생)]\n- 원인: Thread 2가 여전히 lock(B) -> lock(A) 순서로 획득하거나 sleep()으로 타이밍만 늦추면 부하 시 동일한 순환 대기가 재발합니다.\n- 관측: gdb에서 Thread 1은 lock_account_B, Thread 2는 lock_account_A의 futex에서 다시 영구 정지합니다.\n- 해결: 인자 순서와 무관하게 lock(min(src,dst)) -> lock(max(src,dst)) 전역 순서를 강제하세요.",
         "bad": "[FAIL · 교착 상태 해소 조건 불일치]\n- 순환 대기 제거 원칙과 전역 락 획득 순서를 함께 선택해야 교착 상태가 완전히 사라집니다."
+      }
+    }
+  },
+  {
+    "view": "LAY-04",
+    "title": "/proc/<pid>/maps와 pmap으로 프로세스 가상 주소 공간 관측",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다. (pmap 명령은 procps 패키지에 포함되어 있습니다.)",
+    "task": "실행 중인 셸과 독립 실행 프로세스의 /proc/<pid>/maps 및 pmap -x 출력을 조회해 .text(r-xp), .rodata(r--p), .data/BSS(rw-p), [heap], 공유 라이브러리(.so) mmap 영역, [stack] 배치를 확인하고, 두 번 실행했을 때 ASLR로 인해 기준 주소가 달라지는 모습을 관측합니다.",
+    "success": "/proc/<pid>/maps에서 r-xp·r--p·rw-p 권한 비트와 [heap]·[stack]·.so 매핑을 구분해 읽고, 독립 실행 2회의 시작 주소가 다르게 배치됨(ASLR)을 확인하면 완료입니다.",
+    "files": {
+      "inspect_maps.sh": "#!/bin/sh\nset -u\n\nif [ ! -r /proc/self/maps ]; then\n  echo \"이 스크립트는 Linux /proc/<pid>/maps 환경(또는 Docker Ubuntu 컨테이너)에서 실행해야 합니다.\"\n  exit 1\nfi\n\necho \"=== 1) 현재 셸($$)의 주요 가상 주소 영역 (/proc/$$/maps) ===\"\ngrep -E '(\\[heap\\]|\\[stack\\]|\\.so|r-xp|r--p|rw-p)' \"/proc/$$/maps\" | head -n 25\n\necho \"=== 2) ASLR 주소 무작위화 확인: 독립 실행 1회차 vs 2회차 ===\"\necho \"[Run 1]\"\nsh -c 'grep -E \"(\\[heap\\]|\\[stack\\]|libc\\.so|r-xp)\" /proc/self/maps | head -n 8'\necho \"[Run 2]\"\nsh -c 'grep -E \"(\\[heap\\]|\\[stack\\]|libc\\.so|r-xp)\" /proc/self/maps | head -n 8'\n\nif command -v pmap >/dev/null 2>&1; then\n  echo \"=== 3) pmap -x $$ 요약 ===\"\n  pmap -x \"$$\" | head -n 20\nfi"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps 설치 (pmap 제공, 최초 1회)\napt-get update && apt-get install -y procps\n\n# 1) 현재 셸의 가상 메모리 영역(VMA)과 권한 비트 조회\ncat /proc/$$/maps | head -n 25\n\n# 2) pmap으로 영역별 가상 크기(Kbytes)와 실제 점유(RSS) 비교\npmap -x $$\n\n# 3) ASLR 활성 상태(기본값 2: stack·mmap·heap·PIE 모두 무작위화) 확인 및 2회 실행 비교\ncat /proc/sys/kernel/randomize_va_space\nsh inspect_maps.sh",
+    "answer": "/proc/<pid>/maps의 각 줄은 커널 mm_struct가 관리하는 하나의 가상 메모리 영역(VMA, vm_area_struct)을 나타냅니다. 실행 바이너리와 공유 라이브러리(.so)는 권한 비트에 따라 코드 영역(r-xp: 읽기·실행 전용), 읽기 전용 상수(r--p), 전역 변수 Data/BSS(rw-p)로 나뉘며, 동적 할당은 [heap](brk)과 익명 mmap 구간으로, 함수 호출 프레임은 상단 [stack]으로 배치됩니다. randomize_va_space가 2로 켜져 있으면 새 프로세스를 실행할 때마다 ASLR이 작동해 [stack], [heap], .so mmap 및 PIE 코드 기준 주소가 매번 달라지며, 잘못된 권한 영역(예: r-xp 코드 영역에 쓰기)을 건드리면 MMU와 커널이 즉시 SIGSEGV를 보냅니다.",
+    "docs": {
+      "label": "proc_pid_maps(5) · 가상 주소 공간 매핑 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man5/proc_pid_maps.5.html"
+    },
+    "next": ["DYN-08", "C3-04"],
+    "quiz": {
+      "question": "/proc/<pid>/maps에서 같은 실행 파일(/usr/bin/dash)이 r--p, r-xp, rw-p 등 여러 개의 연속되지 않은 가상 주소 구간으로 나뉘어 매핑되는 가장 주된 이유는 무엇인가요?",
+      "choices": [
+        "코드(.text)에는 쓰기를 금지하고(r-xp), 상수(.rodata)는 읽기만 허용하며(r--p), 전역 변수(.data/.bss)는 실행을 금지(rw-p)하는 등 세그먼트별로 페이지 테이블 보호 비트를 다르게 적용하기 위해서다",
+        "커널이 4KB 이상 큰 파일을 읽지 못해 파일 내용을 4KB마다 임의의 디스크 섹터로 쪼개기 때문이다",
+        "ASLR이 활성화된 시스템에서는 하나의 실행 파일이라도 반드시 서로 다른 물리 CPU 코어마다 별도 주소에 복사해야 하기 때문이다"
+      ],
+      "answer": 0,
+      "why": "ELF 실행 파일의 각 세그먼트는 보안과 안정성을 위해 서로 다른 페이지 보호 권한(W^X 원칙: 쓰기 가능하면서 동시에 실행 가능한 페이지를 두지 않음)을 가져야 하므로 커널이 권한별로 별도 VMA로 매핑합니다."
+    }
+  },
+  {
+    "view": "DYN-08",
+    "title": "vmstat와 /usr/bin/time -v로 Minor · Major Page Fault 관측",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다. (Python 3와 time 패키지, procps의 vmstat을 사용합니다.)",
+    "task": "pagefault_demo.py를 실행해 64MB 익명 mmap 버퍼를 예약한 직후에는 물리 RSS가 거의 늘지 않다가, 실제로 각 페이지에 값을 기록해 접근하는 순간 요구 페이징(Demand Paging)으로 Minor Page Fault가 폭발하며 RSS가 64MB만큼 올라가는 현상을 확인합니다. 이어 /usr/bin/time -v로 Minor/Major 폴트 횟수를 측정하고 vmstat 1 5로 시스템 전체 페이징 흐름을 관측합니다.",
+    "success": "예약 직후와 페이지 터치 직후의 RSS 및 minflt 차이를 확인하고, /usr/bin/time -v의 Minor vs Major page faults 항목과 vmstat 출력의 si/so·bi/bo 열을 구분해 설명할 수 있으면 완료입니다.",
+    "files": {
+      "pagefault_demo.py": "#!/usr/bin/env python3\nimport mmap\nimport os\nimport resource\n\nSIZE = 64 * 1024 * 1024\nPAGE = mmap.PAGESIZE\n\n\ndef read_vm_stats() -> str:\n    ru = resource.getrusage(resource.RUSAGE_SELF)\n    vm_size = None\n    vm_rss = None\n    if os.path.exists(\"/proc/self/status\"):\n        with open(\"/proc/self/status\", encoding=\"utf-8\") as f:\n            for line in f:\n                if line.startswith(\"VmSize:\"):\n                    vm_size = line.split(\":\", 1)[1].strip()\n                elif line.startswith(\"VmRSS:\"):\n                    vm_rss = line.split(\":\", 1)[1].strip()\n    if vm_rss:\n        return f\"VmSize={vm_size}, VmRSS={vm_rss}, minflt={ru.ru_minflt}, majflt={ru.ru_majflt}\"\n    return f\"maxrss={ru.ru_maxrss // 1024}KiB, minflt={ru.ru_minflt}, majflt={ru.ru_majflt}\"\n\n\ndef main() -> None:\n    print(f\"Page size={PAGE} bytes, Target anonymous allocation={SIZE // (1024 * 1024)} MiB\")\n    print(\"1) Initial:          \", read_vm_stats())\n\n    mm = mmap.mmap(-1, SIZE)\n    print(\"2) After 64MB mmap:  \", read_vm_stats())\n\n    for off in range(0, SIZE, PAGE):\n        mm[off] = 1\n    print(\"3) After page touch: \", read_vm_stats())\n\n    sample = bytearray(b\"os-atlas-demand-paging\")\n    mm[:len(sample)] = sample\n    mm.close()\n\n\nif __name__ == \"__main__\":\n    main()"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 python3, GNU time, procps(vmstat) 설치 (최초 1회)\napt-get update && apt-get install -y python3 time procps\n\n# 1) 요구 페이징(Demand Paging) RSS 지연 할당 및 Minor Page Fault 측정\npython3 pagefault_demo.py\n\n# 2) /usr/bin/time -v로 프로세스 단위 Minor vs Major Page Fault 수 확인\n/usr/bin/time -v python3 pagefault_demo.py 2>&1 | grep -E 'Minor|Major|Maximum resident|Elapsed'\n\n# 3) 시스템 전체 스왑·블록 I/O 및 컨텍스트 스위치 추이 관측\nvmstat 1 5",
+    "answer": "커널은 mmap(MAP_ANONYMOUS) 또는 대용량 malloc 요청을 받을 때 즉시 64MB의 물리 RAM 프레임을 주지 않고 VMA(가상 메모리 영역)만 등록해 둡니다. 따라서 2단계 직후에는 VmSize만 64MB 증가하고 VmRSS와 minflt는 거의 변하지 않습니다. 이후 루프가 각 페이지에 처음 쓰기를 시도할 때 PTE의 Present=0 상태에서 #PF(Page Fault) 예외가 발생하며, 디스크 I/O 없이 커널이 빈 물리 프레임을 0으로 초기화해 연결해 주므로 Minor Page Fault(약 16,384건, 4KB 페이지 기준)가 기록되고 VmRSS가 64MB 증가합니다. 반면 Major Page Fault는 실행 파일·mmap 파일이나 스왑 영역에서 디스크 I/O를 거쳐 페이지를 읽어와야 할 때만 증가하며, vmstat의 si/so(스왑 인·아웃)와 함께 급증할 때 심각한 메모리 병목을 뜻합니다.",
+    "docs": {
+      "label": "vmstat(8) · 가상 메모리·페이징 통계 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+    },
+    "next": ["AUX-08", "DYN-09"],
+    "quiz": {
+      "question": "/usr/bin/time -v 출력에서 Minor page faults는 16,500회인데 Major page faults는 0회로 기록되었습니다. 이 프로세스의 페이지 폴트 특성으로 가장 정확한 설명은 무엇인가요?",
+      "choices": [
+        "스왑 파티션에서 16,500개 페이지를 디스크 I/O로 읽어왔으므로 즉시 스토리지를 교체해야 한다",
+        "프로세스가 요청한 가상 주소 중 유효하지 않은 포인터를 16,500번 참조해 SIGSEGV 직전까지 갔다",
+        "디스크 I/O 없이 커널이 새 Zero 프레임 할당이나 이미 RAM 페이지 캐시에 있는 프레임 매핑만으로 모든 페이지 폴트를 복구했다"
+      ],
+      "answer": 2,
+      "why": "Minor Page Fault는 물리 스토리지 I/O를 기다리지 않고 RAM 내부의 빈 프레임 할당(요구 페이징)이나 페이지 캐시 재연결로 즉시 처리되는 폴트입니다. 반대로 Major Page Fault는 디스크·스왑에서 직접 데이터를 읽어와야 하므로 수 밀리초의 I/O 대기가 발생합니다."
+    }
+  },
+  {
+    "view": "AUX-08",
+    "title": "페이지 교체(FIFO · LRU · Clock) 폴트 분석 및 스래싱 판단 (시뮬레이터)",
+    "env": "브라우저 모의",
+    "start": "스왑 공간이 활성화된 운영 Linux 서버에서 메모리 과부하와 캐시 폴트 급증이 동시에 관측되는 장애 분석 시뮬레이터가 열려 있습니다.",
+    "task": "vmstat 1 로그에서 si=18400, so=21200 스왑 트래픽이 폭주하고 CPU %us는 4%로 추락하며 %wa(I/O 대기)가 89%까지 치솟은 상황과, FIFO 교체기를 쓰는 레거시 캐시에서 Belady 이상 및 순차 스캔 오염이 발생하는 원인을 진단해 올바른 복구 전략을 선택합니다.",
+    "success": "시뮬레이터의 두 드롭다운에서 스래싱 근본 원인과 Active/Inactive LRU(MGLRU) + Working Set/RAM 조정 전략을 선택하고 실행 검증(모의)에서 초록색 복구 상태(ok)를 확인하면 완료입니다.",
+    "answer": "vmstat 1에서 si(Swap In)와 so(Swap Out)가 초당 수만 KB 단위로 폭주하고 CPU 사용자 시간(%us)이 4%로 뚝 떨어진 채 I/O 대기(%wa)가 89%를 차지하는 현상은, 활성 프로세스들의 Working Set 합계가 가용 물리 RAM을 초과해 발생하는 전형적인 스래싱(Thrashing)입니다. 이 상태에서는 CPU가 실제 연산을 하지 못하고 다른 프로세스가 곧 다시 쓸 페이지를 스왑으로 쫓아냈다 다시 읽어 들이는 악순환에 빠집니다. 또한 단순 FIFO 교체 정책은 프레임을 늘려도 폴트가 늘어나는 Belady 이상이 발생하고 대용량 순차 스캔 한 번에 자주 쓰는 핫 페이지까지 밀려나므로, 접근 빈도와 최신성을 함께 보호하는 이중 Active/Inactive LRU(또는 Multi-Gen LRU)를 유지하면서 동시 Working Set 축소 또는 물리 RAM 증설로 해법을 찾아야 합니다.",
+    "docs": {
+      "label": "Linux 커널 Multi-Gen LRU(MGLRU) 공식 문서",
+      "url": "https://docs.kernel.org/admin-guide/mm/multigen_lru.html"
+    },
+    "next": ["C3-05", "DYN-10"],
+    "quiz": {
+      "question": "운영 서버에서 스래싱(Thrashing)이 시작되었을 때, 단순히 FIFO 교체를 쓰거나 스왑 파티션 용량만 2배로 늘리는 조치가 근본 해결책이 되지 못하는 핵심 이유는 무엇인가요?",
+      "choices": [
+        "FIFO 교체 정책은 스왑 파티션 크기가 4GB를 넘으면 커널이 모든 페이지 테이블 엔트리를 비우기 때문이다",
+        "스왑은 디스크 I/O 기반이므로 용량만 늘려도 Working Set이 RAM에 다 들어가지 못하면 초당 수만 건의 스왑 인·아웃(%wa 급증)과 CPU 유휴(%us 급락) 악순환이 그대로 계속되기 때문이다",
+        "스왑 파티션이 커질수록 프로세스의 가상 주소 공간(VmSize)이 축소되어 malloc이 항상 NULL을 반환하기 때문이다"
+      ],
+      "answer": 1,
+      "why": "스래싱의 본질은 'RAM 용량 < 동시 실행 프로세스들의 Working Set 크기'입니다. 스왑 공간만 키워서는 디스크 왕복(Major Fault)을 멈출 수 없으며, 동시 Working Set을 줄이거나 물리 RAM을 증설해야 정상 %us로 복구됩니다."
+    },
+    "sim": {
+      "prompt": "스왑 폭주(vmstat si/so)와 FIFO 캐시 폴트 급증이 동시에 나타난 서버 장애 로그를 분석해 근본 원인과 올바른 교체·조치 전략을 선택하세요.",
+      "broken": "$ vmstat 1\nprocs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 2 14 4190200 62400   4100 184200 18400 21200 19800 22100 4120 9850  4  7  0 89  0\n\n[레거시 사용자 캐시 프로파일]\n- 교체 정책: FIFO (3 frames -> 4 frames 증설 시 오히려 page fault 증가: Belady's Anomaly)\n- 워크로드: 핫 키 반복 조회 + 20GB 백업 순차 스캔 동시 유입 -> 핫 페이지가 1회성 스캔에 밀려남",
+      "fields": [
+        {
+          "label": "vmstat si/so 폭주와 CPU %us 급락의 근본 원인 진단",
+          "options": [
+            "CPU 코어 클럭 저하로 인한 연산 병목",
+            "Working Set이 물리 RAM을 초과해 발생한 스래싱(Thrashing)",
+            "페이지 캐시가 가득 차서 발생한 정상적인 Read-ahead 동작"
+          ],
+          "correct": "Working Set이 물리 RAM을 초과해 발생한 스래싱(Thrashing)"
+        },
+        {
+          "label": "반복 접근 작업과 대용량 순차 스캔이 섞일 때 권장되는 교체·조치 전략",
+          "options": [
+            "FIFO 교체 유지 및 스왑 파티션 크기만 2배 증설",
+            "Active/Inactive LRU(MGLRU) 유지 + 동시 프로세스 Working Set 축소 또는 RAM 증설",
+            "모든 페이지 캐시 비활성화 후 O_DIRECT 강제 적용"
+          ],
+          "correct": "Active/Inactive LRU(MGLRU) 유지 + 동시 프로세스 Working Set 축소 또는 RAM 증설"
+        }
+      ],
+      "rules": [
+        { "mismatchIndex": 0, "outputKey": "bad_diag" },
+        { "mismatchIndex": 1, "outputKey": "bad_fix" }
+      ],
+      "outputs": {
+        "ok": "[OK · 스래싱 해소 및 페이지 교체 안정화]\n$ vmstat 1\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 3  0  12040 842000  92100 3420000    0    0   120   180  980 1420 68  6 25  1  0\n\n- 원인 확정: 동시 Working Set > 물리 RAM으로 인한 스래싱 + FIFO의 Belady 이상/스캔 오염\n- 조치 결과: Active/Inactive LRU(MGLRU)가 1회성 순차 스캔 페이지를 Inactive 리스트에서 조기 회수해 핫 페이지를 보존하고, Working Set 제어/RAM 증설로 si/so=0, CPU %us 68%로 회복되었습니다.",
+        "bad_diag": "[FAIL · 장애 원인 오진으로 스왑 병목 지속]\n- 관측: CPU 클럭이나 정상 Read-ahead 문제가 아니라 si=18400, so=21200, %wa=89%, %us=4%가 동시에 나타난 전형적 메모리 부족 스래싱입니다.\n- 영향: 커널이 방금 쫓아낸 페이지를 즉시 다시 디스크에서 불러오느라 프로세스 진행 속도가 수백 배 느려졌습니다.\n- 해결: 근본 원인을 'Working Set이 물리 RAM을 초과해 발생한 스래싱(Thrashing)'으로 진단하세요.",
+        "bad_fix": "[FAIL · 교체 전략·조치 부적합 (폴트 폭주 및 I/O 병목 악화)]\n- 원인: FIFO + 스왑 증설은 스캔 오염과 Belady 이상을 해결하지 못하며, 모든 페이지 캐시를 끄고 O_DIRECT를 강제하면 반복 읽기까지 매번 디스크를 타게 됩니다.\n- 해결: Active/Inactive LRU(MGLRU)로 핫 페이지를 보호하고 동시 프로세스 Working Set 축소 또는 물리 RAM 증설을 선택하세요.",
+        "bad": "[FAIL · 스래싱 진단 및 교체 전략 조합 불일치]\n- 스래싱 원인과 Active/Inactive LRU(MGLRU) + Working Set/RAM 조치를 함께 선택해야 정상 복구됩니다."
+      }
+    }
+  },
+  {
+    "view": "C3-05",
+    "title": "free -h · /proc/meminfo · slabtop으로 가용 메모리·Slab 캐시 해석",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다. (slabtop과 free는 procps 패키지에 포함됩니다.)",
+    "task": "free -h에서 free 열과 available 열이 크게 다른 이유를 /proc/meminfo의 MemAvailable, Cached, Buffers, SReclaimable, SUnreclaim 항목으로 분해해 확인하고, /proc/buddyinfo와 slabtop(또는 /proc/slabinfo)으로 커널 Buddy 할당기의 2^order 프레임 현황과 Slab 객체 캐시를 관측합니다.",
+    "success": "free가 적더라도 SReclaimable과 페이지 캐시 덕분에 available이 충분할 수 있음을 /proc/meminfo 수치로 계산해 보이고, buddyinfo의 order별 가용 블록과 slabtop의 dentry/inode_cache 비중을 읽었으면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps 설치 (free, slabtop 제공, 최초 1회)\napt-get update && apt-get install -y procps\n\n# 1) free -h에서 free 열 vs available 열 비교\nfree -h\n\n# 2) /proc/meminfo 핵심 지표 추출 (MemAvailable, Page Cache, Slab 회수 가능/불가)\ngrep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|Slab|SReclaimable|SUnreclaim|PageTables):' /proc/meminfo\n\n# 3) Buddy 할당기 2^order별 연속 물리 프레임 잔여 블록 확인\ncat /proc/buddyinfo\n\n# 4) 커널 Slab/Slub 객체 캐시 상위 15개 단발 스냅샷 (컨테이너 권한에 따라 /proc/slabinfo가 제한될 수 있음)\nslabtop -o -s c | head -n 15\nhead -n 15 /proc/slabinfo 2>/dev/null || echo \"컨테이너 환경에서는 호스트 /proc/slabinfo 접근이 제한될 수 있습니다.\"",
+    "answer": "Linux 커널은 놀고 있는 물리 RAM을 낭비하지 않고 디스크 읽기 성능을 높이기 위해 페이지 캐시(Cached/Buffers)와 dentry·inode Slab 캐시(SReclaimable)에 적극 활용합니다. 그래서 free 열이 수백 MB만 남았더라도, 새 프로세스가 메모리를 요구하면 커널이 즉시 회수해 줄 수 있는 MemAvailable(available 열)이 수 GB 이상 여유로울 수 있습니다. 반면 커널이 내부 구조체를 위해 직접 할당해 반납 전까지 회수할 수 없는 영역은 SUnreclaim으로 잡히며, /proc/buddyinfo는 왼쪽 4KB(order 0)부터 오른쪽 4MB(order 10)까지 연속 물리 프레임이 얼마나 남아 있어 외부 단편화가 심한지 보여 줍니다.",
+    "docs": {
+      "label": "free(1) · 메모리 및 /proc/meminfo 해석 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/free.1.html"
+    },
+    "next": ["DYN-10", "C2-04"],
+    "quiz": {
+      "question": "운영 중인 Linux 서버에서 free -h를 실행했더니 total 16Gi, used 14Gi, free 400Mi, buff/cache 11Gi, available 10.5Gi로 나타났습니다. 가장 정확한 상태 해석은 무엇인가요?",
+      "choices": [
+        "페이지 캐시와 회수 가능한 Slab 캐시(SReclaimable)가 약 10GiB 이상 잡혀 있을 뿐, 실제로는 available 10.5Gi 만큼 새 애플리케이션이 즉시 사용할 수 있는 정상 상태다",
+        "free가 400Mi뿐이므로 수초 내에 OOM Killer가 모든 사용자 프로세스를 강제 종료할 것이다",
+        "커널 Slab 누수(SUnreclaim)로 11Gi가 영구 손실되었으므로 즉시 서버를 재부팅해야 한다"
+      ],
+      "answer": 0,
+      "why": "Linux에서는 회수 가능한 페이지 캐시와 SReclaimable Slab을 포함해 새 워크로드에 즉시 내어줄 수 있는 용량을 MemAvailable(available 열)로 집계합니다. free 열만 보고 메모리 부족으로 오해하면 안 됩니다."
+    }
+  },
+  {
+    "view": "DYN-10",
+    "title": "OOM Killer 로그(dmesg) 진단 및 oom_score_adj · 메모리 제한 설정",
+    "env": "커널·VM",
+    "start": "Linux 호스트(또는 VM) 터미널이 열려 있으며, 호스트 전체를 위험에 빠뜨리지 않도록 격리된 Docker cgroup(--memory=64m)으로 안전하게 OOM Killer 발동을 관측할 준비가 되어 있습니다.",
+    "task": "호스트의 dmesg 로그에서 OOM Killer 흔적을 조회하는 명령과 /proc/<pid>/oom_score 및 oom_score_adj 가중치 인터페이스를 확인합니다. 이어 메모리 상한(64MB, 스왑 비활성)을 건 일회용 Docker 컨테이너 안에서 의도적으로 128MB를 할당해 cgroup OOM Killer가 exit 137(SIGKILL)로 컨테이너 내부 프로세스만 안전하게 종료하는 과정을 확인합니다.",
+    "success": "/proc/$$/oom_score와 oom_score_adj를 조회하고, 격리된 64MB 메모리 제한 컨테이너 실행이 호스트 영향 없이 OOM(exit 137)으로 종료되며 dmesg/docker inspect에서 OOMKilled=true를 확인하면 완료입니다.",
+    "commands": "# 1) 현재 셸의 커널 OOM 점수 및 관리자 보정치(-1000 ~ +1000) 확인\ncat /proc/$$/oom_score\ncat /proc/$$/oom_score_adj\n\n# 2) 커널 링 버퍼에서 과거 OOM Killer 발동 이력 및 희생 프로세스 검색 (호스트/VM 권한 필요)\ndmesg -T | grep -iE 'oom|out of memory|killed process' | tail -n 20\n\n# 3) 호스트를 해치지 않고 격리된 64MB cgroup 컨테이너에서 안전하게 OOM 재현 (exit 137)\ndocker run --rm --memory=64m --memory-swap=64m ubuntu:24.04 perl -e '$s = \"a\" x (128 * 1024 * 1024); print length($s)' ; echo \"exit=$?\"\n\n# 4) (선택) --rm 없이 실행했을 때 Docker 상태의 OOMKilled 플래그 확인\ndocker run --name oom-test --memory=64m --memory-swap=64m ubuntu:24.04 perl -e '$s = \"a\" x (128 * 1024 * 1024)' ; docker inspect -f '{{.State.OOMKilled}} exit={{.State.ExitCode}}' oom-test && docker rm oom-test",
+    "answer": "메모리 압박으로 kswapd 백그라운드 회수와 Direct Reclaim까지 실패하거나 cgroup memory.max 상한에 부딪히면 커널은 oom_kill_process를 발동해 SIGKILL(종료 코드 137)로 희생 프로세스를 즉시 종료합니다. 커널은 전체 RAM(또는 cgroup 한도) 대비 RSS 점유 비율에 /proc/<pid>/oom_score_adj(-1000~+1000) 보정치를 더한 oom_score가 가장 높은 프로세스를 우선 선택합니다. 중요 데몬에 -1000을 주면 OOM 보호 대상이 되고, 반대로 폭주 가능성이 큰 워커나 일괄 작업에 양수(+500 등)를 주거나 cgroup 메모리 제한을 걸면 핵심 서비스 대신 문제 프로세스만 격리 종료시킬 수 있습니다.",
+    "docs": {
+      "label": "Linux 커널 메모리 관리 · OOM Killer 공식 문서",
+      "url": "https://docs.kernel.org/admin-guide/mm/concepts.html"
+    },
+    "next": ["C3-06", "C2-05"],
+    "quiz": {
+      "question": "중요 데이터베이스 프로세스가 OOM Killer의 희생양이 되지 않도록 보호하면서, 메모리 누수가 의심되는 배치 워커가 먼저 정리되도록 우선순위를 조정할 때 사용하는 커널 인터페이스와 올바른 값 방향은 무엇인가요?",
+      "choices": [
+        "/proc/<pid>/oom_score에 직접 0을 write하여 커널이 메모리 사용량을 영구적으로 0바이트로 인식하게 만든다",
+        "DB 프로세스의 /proc/<pid>/oom_score_adj를 +1000으로, 배치 워커를 -1000으로 설정한다",
+        "DB 프로세스의 /proc/<pid>/oom_score_adj를 음수(완전 제외 시 -1000)로 낮추고, 먼저 종료되어도 무방한 배치 워커는 양수(+500 등)로 높인다"
+      ],
+      "answer": 2,
+      "why": "oom_score는 커널이 계산해 보여 주는 읽기 전용 점수이며, 관리자가 조정하는 값은 /proc/<pid>/oom_score_adj(-1000 ~ +1000)입니다. 점수가 높을수록 먼저 죽고, -1000은 OOM 대상에서 완전히 제외됩니다."
+    }
+  },
+  {
+    "view": "C3-06",
+    "title": "stat · ls -li · lsof로 하드 링크 · 심볼릭 링크 · 삭제된 열린 파일 추적",
+    "env": "로컬 셸",
+    "start": "Python 3와 stat, lsof가 설치된 macOS 또는 Linux 로컬 터미널(또는 Docker 연습 컨테이너)이 열려 있습니다.",
+    "task": "vfs_links_demo.py를 실행하고 stat · ls -li · lsof 명령으로 (1) 원본과 동일한 inode 번호와 Links: 2를 공유하는 하드 링크, (2) 독자 inode를 가지며 원본 삭제 시 dangling 상태가 되는 심볼릭 링크, (3) rm(unlink)으로 경로를 지워도 프로세스 FD가 열려 있는 한 커널 inode 참조(i_count > 0)와 데이터가 살아 있는 '삭제된 열린 파일'을 직접 관측합니다.",
+    "success": "하드 링크는 원본 삭제 후에도 데이터와 Links=1로 살아남고 심볼릭 링크는 끊어짐을 확인했으며, unlink된 파일을 연 프로세스가 닫기 전까지 fstat/lsof로 살아 있음을 관측하면 완료입니다.",
+    "files": {
+      "vfs_links_demo.py": "#!/usr/bin/env python3\nimport os\nimport sys\nimport tempfile\nimport time\n\n\ndef main() -> None:\n    hold = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0\n    with tempfile.TemporaryDirectory(prefix=\"os_atlas_vfs_\") as tmp:\n        orig = os.path.join(tmp, \"origin.txt\")\n        hard = os.path.join(tmp, \"hardlink.txt\")\n        sym = os.path.join(tmp, \"symlink.txt\")\n        ghost = os.path.join(tmp, \"deleted_open.log\")\n\n        with open(orig, \"w\", encoding=\"utf-8\") as f:\n            f.write(\"inode-data-v1\\n\")\n        os.link(orig, hard)\n        os.symlink(orig, sym)\n\n        st_orig = os.lstat(orig)\n        st_hard = os.lstat(hard)\n        st_sym = os.lstat(sym)\n        print(\"=== 1) Hard link vs Symlink inode 비교 ===\")\n        print(f\"origin  : ino={st_orig.st_ino}, nlink={st_orig.st_nlink}\")\n        print(f\"hardlink: ino={st_hard.st_ino}, nlink={st_hard.st_nlink} (same_ino={st_orig.st_ino == st_hard.st_ino})\")\n        print(f\"symlink : ino={st_sym.st_ino}, nlink={st_sym.st_nlink} -> {os.readlink(sym)}\")\n\n        os.unlink(orig)\n        with open(hard, encoding=\"utf-8\") as hf:\n            hard_data = hf.read().strip()\n        print(\"\\n=== 2) origin.txt 삭제 후 상태 ===\")\n        print(f\"hardlink exists={os.path.exists(hard)}, nlink={os.lstat(hard).st_nlink}, data={hard_data}\")\n        print(f\"symlink lexists={os.path.lexists(sym)}, target_exists={os.path.exists(sym)} (dangling!)\")\n\n        fd = os.open(ghost, os.O_CREAT | os.O_RDWR, 0o600)\n        os.write(fd, b\"alive-via-open-fd-even-after-unlink\\n\")\n        os.unlink(ghost)\n        fst = os.fstat(fd)\n        data = os.pread(fd, 64, 0).decode(\"utf-8\").strip()\n        print(\"\\n=== 3) 삭제된 열린 파일 (unlinked while FD open) ===\")\n        print(f\"PID={os.getpid()}, FD={fd}, path_exists={os.path.exists(ghost)}, fstat.ino={fst.st_ino}, fstat.nlink={fst.st_nlink}\")\n        print(f\"pread(fd)={data!r}\")\n        print(f\"Linux: lsof +L1 | grep {os.getpid()}   |   macOS: lsof -p {os.getpid()}\")\n        if hold > 0:\n            time.sleep(hold)\n        os.close(fd)\n\n\nif __name__ == \"__main__\":\n    main()"
+    },
+    "commands": "# 1) VFS 링크 및 삭제된 열린 파일 데모 즉시 실행\npython3 vfs_links_demo.py\n\n# 2) 백그라운드로 20초간 FD를 열어 둔 채 lsof로 직접 추적 (Linux: lsof +L1 / macOS: lsof -p)\npython3 vfs_links_demo.py 20 &\nDEMO_PID=$!\nsleep 1\nlsof -p \"$DEMO_PID\"\n# Linux 환경이라면 아래 명령으로 nlink=0인 삭제된 열린 파일만 필터링 가능:\n# lsof +L1\n\n# 3) 셸 명령으로 inode와 Links 수 직접 비교 (Linux/macOS 공통)\nmkdir -p /tmp/vfs_lab && echo \"hello-vfs\" > /tmp/vfs_lab/orig.txt\nln /tmp/vfs_lab/orig.txt /tmp/vfs_lab/hard.txt\nln -s /tmp/vfs_lab/orig.txt /tmp/vfs_lab/sym.txt\nls -li /tmp/vfs_lab/\nstat /tmp/vfs_lab/orig.txt /tmp/vfs_lab/hard.txt /tmp/vfs_lab/sym.txt\nrm -rf /tmp/vfs_lab",
+    "answer": "VFS는 파일 이름(dentry)과 파일 메타데이터·블록 포인터(inode)를 엄격히 분리합니다. 하드 링크는 서로 다른 dentry가 같은 inode 번호를 직접 가리키므로 Links(i_nlink)가 2로 늘어나고, 원본 이름을 지워도 i_nlink가 1 남아 있어 데이터가 유지됩니다. 반면 심볼릭 링크는 대상 경로 문자열만 저장하는 별도 파일(자기만의 inode)이므로 원본이 지워지면 곧바로 끊어진 링크가 됩니다. 한편 커널은 디스크의 링크 수(i_nlink == 0)뿐 아니라 메모리의 열린 참조 수(i_count > 0)도 함께 확인해 둘 다 0이 되어야 비로소 데이터 블록을 회수합니다. 따라서 로그 파일을 연 프로세스가 살아 있는 동안 rm으로 파일을 지워도 FD가 닫히기 전까지는 블록이 반환되지 않습니다.",
+    "docs": {
+      "label": "stat(1) · inode 및 링크 메타데이터 조회 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/stat.1.html"
+    },
+    "next": ["DYN-12", "LAY-05"],
+    "quiz": {
+      "question": "서버에서 대용량 파일 /tmp/data.bin의 하드 링크 /tmp/data_backup.bin을 만든 뒤, 원본 /tmp/data.bin을 rm으로 삭제했습니다. 이때 /tmp/data_backup.bin과 디스크 데이터 블록의 상태는 어떻게 되나요?",
+      "choices": [
+        "원본 경로가 삭제되었으므로 /tmp/data_backup.bin도 dangling 링크가 되어 읽을 수 없다",
+        "원본 dentry만 제거되어 i_nlink가 2에서 1로 줄었을 뿐, /tmp/data_backup.bin이 같은 inode를 계속 가리키므로 데이터 블록은 회수되지 않고 정상적으로 읽을 수 있다",
+        "커널이 i_nlink 감소를 감지하는 즉시 심볼릭 링크로 자동 변환하여 백업 파일 내용을 비운다"
+      ],
+      "answer": 1,
+      "why": "하드 링크는 원본과 동일한 inode를 가리키는 동등한 dentry입니다. 파일의 실제 데이터 블록은 i_nlink와 열린 참조 수(i_count)가 모두 0이 될 때만 해제되므로, 하드 링크가 하나라도 남아 있으면 파일 내용은 안전하게 유지됩니다."
+    }
+  },
+  {
+    "view": "DYN-12",
+    "title": "df -h · df -i · du · iostat · sync로 디스크 용량 · inode · I/O 지연 진단",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다. (iostat 명령은 sysstat 패키지에 포함됩니다.)",
+    "task": "df -h(블록 사용률), df -i(inode 사용률), du -sh(디렉터리 트리 합계)를 대조해 디스크 공간 고갈 유형을 분리하는 방법을 익힙니다. 이어 /proc/meminfo의 Dirty/Writeback 수치를 확인하고 임시 파일 쓰기 직후와 sync 호출 후 수치 변화를 비교하며, iostat -xz 1 3으로 블록 디바이스의 I/O 지연(await)과 포화도(%util, aqu-sz)를 읽습니다.",
+    "success": "df -h와 df -i의 차이 및 df vs du 불일치 원인을 설명하고, 파일 쓰기 후 sync 실행 시 /proc/meminfo Dirty 페이지가 감소하는 흐름과 iostat의 await·aqu-sz·%util 지표를 해석할 수 있으면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 sysstat(iostat) 설치 (최초 1회)\napt-get update && apt-get install -y sysstat\n\n# 1) 블록 사용률(df -h) vs inode 개수 사용률(df -i) vs 디렉터리 합계(du -sh)\ndf -h\ndf -i\ndu -sh /var/* 2>/dev/null | sort -h\n\n# 2) Buffered I/O Dirty 페이지 생성 -> sync 플러시 관측 (/proc/meminfo)\ngrep -E '^(Dirty|Writeback):' /proc/meminfo\ndd if=/dev/zero of=/tmp/dirty_test.bin bs=1M count=32\ngrep -E '^(Dirty|Writeback):' /proc/meminfo\nsync\ngrep -E '^(Dirty|Writeback):' /proc/meminfo\nrm -f /tmp/dirty_test.bin\n\n# 3) 블록 계층 큐 깊이와 평균 응답 지연 관측 (await ms, aqu-sz, %util)\niostat -xz 1 3",
+    "answer": "df -h는 파일시스템 슈퍼블록과 블록 비트맵 기준으로 남은 데이터 블록 용량을 보여 주지만, 작은 파일 수백만 개가 쌓이면 블록 여유가 남아도 inode 비트맵(df -i 100%)이 먼저 고갈되어 ENOSPC 오류가 발생합니다. 반대로 du -sh는 현재 디렉터리 트리에서 도달 가능한 파일 크기만 합산하므로 삭제된 열린 파일이 있으면 df -h와 큰 차이를 보입니다. 또한 dd 같은 Buffered I/O 쓰기는 데이터를 RAM 페이지 캐시에 Dirty 페이지로 쌓아 두고 먼저 반환한 뒤 백그라운드 Writeback 또는 sync/fsync 배리어에서 디스크로 플러시하며, 실제 디바이스 큐 적체와 지연 병목은 iostat -xz의 await(요청당 평균 지연 ms)와 aqu-sz(평균 큐 깊이)로 진단합니다.",
+    "docs": {
+      "label": "df(1) · 파일시스템 블록·inode 사용량 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/df.1.html"
+    },
+    "next": ["AUX-09", "DYN-11"],
+    "quiz": {
+      "question": "앱이 write() 호출에 성공(0 이상 바이트 반환)한 직후, OS 커널이 비정상 전원 차단을 당했을 때 해당 데이터가 디스크 플래시에 아직 기록되지 않아 유실될 수 있는 핵심 이유는 무엇인가요?",
+      "choices": [
+        "일반 Buffered I/O의 write()는 RAM 페이지 캐시에 Dirty 페이지만 남기고 즉시 반환하며, 실제 디스크 전송과 휘발성 쓰기 캐시 플러시는 후속 Writeback 또는 fsync() 배리어에서 수행되기 때문이다",
+        "write() 시스템 콜은 항상 사용자 공간 stdio 버퍼를 거치지 않고 곧바로 nvme 컨트롤러에 0바이트만 전달하기 때문이다",
+        "Linux 파일시스템은 sync 명령을 수동으로 치지 않는 한 부팅 후 한 번도 디스크에 쓰지 않기 때문이다"
+      ],
+      "answer": 0,
+      "why": "성능을 위해 Linux write()는 데이터를 RAM 페이지 캐시에 쓰고 Dirty 플래그를 세운 뒤 바로 복귀합니다. 따라서 트랜잭션 커밋이나 중요한 저장 직후에는 fsync()/fdatasync()로 디스크 플러시까지 완료해야 전원 차단에도 데이터가 보존됩니다."
+    }
+  },
+  {
+    "view": "AUX-09",
+    "title": "'No space left on device' 3대 원인 (블록 · inode · 삭제된 열린 파일) 장애 판별 (시뮬레이터)",
+    "env": "브라우저 모의",
+    "start": "운영 Linux 서버의 애플리케이션 로그에 'ENOSPC: No space left on device' 오류가 쏟아지는 긴급 장애 진단 시뮬레이터가 열려 있습니다.",
+    "task": "장애 서버의 df -h, df -i, du -sh, lsof +L1 출력을 교차 판독해 'No space left on device'를 일으키는 3대 원인(데이터 블록 고갈, inode 고갈, 삭제된 열린 파일) 중 실제 원인을 특정하고, 데이터 무결성과 서비스 영향을 고려한 가장 안전한 즉시 복구 조치를 선택합니다.",
+    "success": "시뮬레이터에서 '삭제된 열린 파일' 원인 진단과 lsof +L1 확인 후 프로세스 재시작 또는 /proc/<pid>/fd/<n> truncate 복구 전략을 선택해 실행 검증(모의)에서 초록색 정상 출력(ok)을 확인하면 완료입니다.",
+    "answer": "'No space left on device'(ENOSPC) 장애는 항상 세 가지 경로로 분리해 확인해야 합니다. 첫째, df -h와 du 합계가 모두 100%에 가깝다면 실제 대용량 파일이 데이터 블록을 채운 상태입니다. 둘째, df -h에 여유 공간이 많은데도 ENOSPC가 발생한다면 df -i를 확인해 작은 파일 수백만 개가 inode 비트맵(IUse% 100%)을 고갈시켰는지 살펴야 합니다. 셋째, 이 시뮬레이터처럼 df -h는 100%(50G/50G)인데 df -i는 4%이고 du -sh /var 합계도 8.2G뿐이라면, 누군가 rm으로 디렉터리 엔트리만 지운 41.8GB 파일을 java 프로세스(PID 4210)가 여전히 FD로 열어 두고(i_count > 0) 있는 상태입니다. 이 경우 같은 경로를 다시 rm하려 해도 이미 경로가 없어 실패하며, lsof +L1로 PID와 FD를 찾아 프로세스를 안전하게 재시작하거나 즉시 중단이 어려우면 /proc/4210/fd/<n>을 truncate(: > /proc/4210/fd/<n>)해 블록을 회수한 뒤 logrotate(copytruncate 또는 postrotate 시그널)를 적용해야 재발을 막을 수 있습니다.",
+    "docs": {
+      "label": "lsof(8) · 열린 파일 및 삭제된 링크(nlink=0) 추적 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man8/lsof.8.html"
+    },
+    "next": ["AUX-10", "C3-06"],
+    "quiz": {
+      "question": "df -h /data 결과 사용률이 35%로 여유가 충분한데도 새 파일을 만들 때마다 'No space left on device' 오류가 발생하고 있습니다. 가장 먼저 실행해야 할 진단 명령은 무엇인가요?",
+      "choices": [
+        "free -h를 실행해 RAM 페이지 캐시 크기를 줄인다",
+        "uname -a를 실행해 커널 버전의 32비트 파일 크기 제한을 확인한다",
+        "df -i /data를 실행해 파일시스템의 inode 테이블(IUse%)이 100% 고갈되었는지 확인한다"
+      ],
+      "answer": 2,
+      "why": "작은 파일(예: 0바이트·1KB 임시 파일이나 세션 캐시)이 수백만 개 생성되면 데이터 블록 여유(df -h 35%)가 남아 있더라도 파일당 1개씩 소모되는 inode가 100% 고갈되어 새 파일을 만들 수 없게 됩니다."
+    },
+    "sim": {
+      "prompt": "애플리케이션에서 ENOSPC 오류가 발생한 서버의 df -h, df -i, du -sh, lsof +L1 출력을 분석해 진짜 원인과 안전한 즉시 복구 조치를 선택하세요.",
+      "broken": "[App Error] java.io.IOException: No space left on device (/var/log/health.tmp)\n\n$ df -h /var\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2   50G   50G     0 100% /var\n\n$ df -i /var\nFilesystem      Inodes  IUsed   IFree IUse% Mounted on\n/dev/nvme0n1p2 3276800 131072 3145728    4% /var\n\n$ du -sh /var\n8.2G\t/var\n\n$ lsof +L1 /var\nCOMMAND  PID USER   FD   TYPE DEVICE    SIZE/OFF NLINK   NODE NAME\njava    4210 app     4w   REG  259,2 44882411520     0 918273 /var/log/app.log (deleted)",
+      "fields": [
+        {
+          "label": "df -h 100%인데 du 합계는 8.2G뿐인 진짜 원인",
+          "options": [
+            "파일시스템 슈퍼블록 손상으로 인한 df 계산 버그",
+            "rm으로 디렉터리 엔트리만 지워졌으나 java 프로세스 FD가 열린 채 inode 참조(i_count > 0)를 유지 중인 삭제된 열린 파일",
+            "ext4 inode 비트맵이 100% 고갈되어 새 파일을 못 만드는 상태"
+          ],
+          "correct": "rm으로 디렉터리 엔트리만 지워졌으나 java 프로세스 FD가 열린 채 inode 참조(i_count > 0)를 유지 중인 삭제된 열린 파일"
+        },
+        {
+          "label": "서비스 영향과 데이터 안전성을 고려한 올바른 즉시 복구 조치",
+          "options": [
+            "같은 파일 경로를 다시 rm -rf로 반복 삭제한다",
+            "lsof +L1로 PID·FD를 확인해 java 프로세스를 재시작하거나 /proc/<pid>/fd/<n>을 truncate(: > ...)해 블록을 회수하고 logrotate를 설정한다",
+            "즉시 fsck -y를 마운트된 상태의 루트 파티션에서 강제 실행한다"
+          ],
+          "correct": "lsof +L1로 PID·FD를 확인해 java 프로세스를 재시작하거나 /proc/<pid>/fd/<n>을 truncate(: > ...)해 블록을 회수하고 logrotate를 설정한다"
+        }
+      ],
+      "rules": [
+        { "mismatchIndex": 0, "outputKey": "bad_cause" },
+        { "mismatchIndex": 1, "outputKey": "bad_action" }
+      ],
+      "outputs": {
+        "ok": "[OK · 삭제된 열린 파일 41.8GB 블록 회수 및 재발 방지 완료]\n$ : > /proc/4210/fd/4   # (또는 java PID 4210 롤링 재시작)\n$ df -h /var\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2   50G  8.2G   41.8G 17% /var\n\n- 원인 확정: NLINK=0이지만 java(PID 4210, FD 4)의 i_count > 0 참조가 남아 블록 41.8GB가 잠겨 있었습니다.\n- 조치 결과: FD 4 정리 또는 프로세스 재시작으로 블록이 즉시 반환되어 Use%가 17%로 복구되었고, logrotate 설정으로 동일 장애를 차단했습니다.",
+        "bad_cause": "[FAIL · ENOSPC 원인 오진으로 41.8GB 잠김 해소 실패]\n- 관측: df -i 사용률은 4%뿐이므로 inode 고갈이 아니며, 슈퍼블록 버그도 아닙니다.\n- 핵심 단서: lsof +L1 결과 NLINK=0인 /var/log/app.log (deleted)를 java PID 4210이 FD 4로 계속 열고 있어(41.8G) du 트리에서는 안 보이지만 블록이 반환되지 않고 있습니다.\n- 해결: 원인을 '삭제된 열린 파일(i_count > 0)'로 선택하세요.",
+        "bad_action": "[FAIL · 잘못된 복구 시도 (무효 작업 또는 파일시스템 손상 위험)]\n- 원인: 이미 unlink된 경로를 다시 rm -rf해도 파일이 존재하지 않아 아무 공간도 돌아오지 않으며, 마운트된 읽기/쓰기 루트 파티션에 fsck -y를 강제 실행하면 심각한 메타데이터 손상을 유발할 수 있습니다.\n- 해결: lsof +L1로 확인한 java 프로세스를 재시작하거나 /proc/<pid>/fd/<n>을 truncate(: > ...)해 블록을 안전하게 회수하세요.",
+        "bad": "[FAIL · ENOSPC 원인 및 복구 조치 불일치]\n- lsof +L1의 NLINK=0 삭제된 열린 파일 원인과 안전한 FD/프로세스 회수 조치를 함께 선택해야 복구됩니다."
       }
     }
   }
