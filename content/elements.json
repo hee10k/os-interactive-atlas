@@ -25,10 +25,15 @@
       "explanation": "운영체제는 하나의 CPU를 짧은 시간 조각으로 나누어 여러 프로세스를 번갈아 실행함으로써 각 프로그램이 전용 CPU를 가진 것처럼 추상화합니다. 커널은 프로세스마다 고유한 PID와 가상 주소 공간, 파일 디스크립터 테이블을 독립적으로 유지합니다.",
       "location": "User Space 실행 주체 (커널 내부 task_struct로 관리)",
       "contrast": "디스크에 저장된 실행 파일은 정적인 바이너리일 뿐이지만, 프로세스는 메모리에 적재되어 현재 실행 문맥과 자원을 보유한 동적 개체입니다.",
+      "drill": "C2-02",
       "related": [
         "LAY-01",
         "C1-01",
-        "C2-01"
+        "C2-01",
+        "C2-02",
+        "DYN-03",
+        "AUX-01",
+        "AUX-03"
       ]
     },
     "virtual_memory": {
@@ -246,7 +251,9 @@
       "related": [
         "LAY-02",
         "DYN-01",
-        "C2-01"
+        "C2-01",
+        "C3-01",
+        "DYN-04"
       ]
     },
     "idt": {
@@ -472,10 +479,13 @@
       "explanation": "Linux 커널의 프로세스 관리와 스케줄러(CFS·EEVDF)는 각 작업의 상태(실행·대기·좀비)를 task_struct로 추적하고 타이머 틱이나 I/O 대기 시 문맥 전환을 수행합니다. 파일 I/O나 락 대기에 들어간 스레드는 실행 큐에서 빼고, 깨어날 때 다시 적재해 CPU 활용률을 극대화합니다.",
       "location": "Kernel Space (kernel/sched/ · 코어별 런큐 관리)",
       "contrast": "실제 명령어를 연산하는 것은 하드웨어 CPU 코어이지만, 어떤 스레드를 언제 어느 코어에 올릴지 결정하는 정책 주체는 커널 스케줄러입니다.",
+      "drill": "C2-02",
       "related": [
         "C2-01",
-        "LAY-01",
-        "C1-01"
+        "C2-02",
+        "C3-01",
+        "C3-02",
+        "DYN-04"
       ]
     },
     "sync_ipc": {
@@ -531,8 +541,11 @@
       "explanation": "커널이 fork()나 clone() 시스템 콜을 받아 새로운 task_struct를 슬랩에서 할당하고 고유 PID와 부모-자식 연결을 설정하는 초기 상태입니다. 아직 스케줄러 런큐에 등록되기 전이며, 메모리 맵 복제와 파일 테이블 복사가 끝나야 실행 가능(Ready) 상태로 전이합니다.",
       "location": "Kernel Space (kernel_clone · copy_process 초기화 구간)",
       "contrast": "생성 상태는 실행 준비가 아직 완료되지 않은 초기화 과도기이며, 준비 상태는 모든 자원 설정을 마치고 CPU 배정만 기다리는 상태입니다.",
+      "drill": "DYN-03",
       "related": [
-        "C2-01"
+        "C2-02",
+        "DYN-03",
+        "C3-01"
       ]
     },
     "state_ready": {
@@ -545,7 +558,9 @@
       "location": "Kernel Space (코어별 CFS·EEVDF 런큐 내부)",
       "contrast": "실행 대기는 CPU만 비면 바로 돌 수 있는 상태이지만, 차단(Blocked) 상태는 디스크 I/O나 락 해제 같은 외부 사건이 완료되어야만 런큐로 복귀할 수 있습니다.",
       "related": [
-        "C2-01"
+        "C2-02",
+        "DYN-04",
+        "C3-02"
       ]
     },
     "state_running": {
@@ -558,7 +573,8 @@
       "location": "물리 CPU 코어 (TASK_RUNNING 중 현재 current 태스크)",
       "contrast": "사용자 도구의 ps 출력에서는 실행 대기(Ready)와 실제 코어 점유(Running)를 구분하지 않고 모두 R 상태로 묶어 표시합니다.",
       "related": [
-        "C2-01",
+        "C2-02",
+        "DYN-04",
         "LAY-02"
       ]
     },
@@ -572,8 +588,9 @@
       "location": "Kernel Space (소켓·페이지·Futex 대기 큐)",
       "contrast": "차단 상태(S/D)는 CPU 시간을 전혀 소비하지 않지만, D 상태가 누적되면 Linux의 Load Average 수치가 크게 치솟습니다.",
       "related": [
-        "C2-01",
-        "DYN-01"
+        "C2-02",
+        "DYN-01",
+        "C2-01"
       ]
     },
     "state_zombie": {
@@ -586,7 +603,8 @@
       "location": "Kernel Space (EXIT_ZOMBIE · ps STAT Z 표시)",
       "contrast": "좀비 프로세스는 이미 죽은 상태라 SIGKILL로도 없앨 수 없으며, 부모 프로세스가 wait()를 호출하거나 부모가 종료되어 PID 1이 회수해야 사라집니다.",
       "related": [
-        "C2-01",
+        "C2-02",
+        "DYN-03",
         "DYN-02"
       ]
     },
@@ -600,7 +618,8 @@
       "location": "Kernel Space (release_task · 슬랩 캐시 반납)",
       "contrast": "실행이 막 끝난 좀비 상태는 PID 슬롯을 여전히 차지하고 있지만, 회수 완료 단계에 이르러야 커널 테이블에서 완전히 소멸합니다.",
       "related": [
-        "C2-01"
+        "C2-02",
+        "DYN-03"
       ]
     },
     "ready_queue": {
@@ -612,8 +631,12 @@
       "explanation": "커널 스케줄러는 실행 가능한 모든 태스크를 준비 큐에 모아 두고, 현재 실행 중인 스레드가 선점되거나 대기 상태로 빠질 때 다음 주자를 고릅니다. Linux에서는 멀티코어 락 경합을 줄이기 위해 CPU 코어마다 독립된 struct rq를 두고 내부에 레드-블랙 트리로 태스크를 정렬합니다.",
       "location": "Kernel Space (CPU 코어별 struct rq · cfs_rq)",
       "contrast": "준비 큐에는 당장 CPU를 받으면 실행할 수 있는 태스크만 들어가며, I/O나 락을 기다리는 태스크는 각 자원별 대기 큐로 분리됩니다.",
+      "drill": "C3-02",
       "related": [
-        "C2-01"
+        "C2-02",
+        "C3-02",
+        "AUX-02",
+        "DYN-04"
       ]
     },
     "wait_queue": {
@@ -626,8 +649,9 @@
       "location": "Kernel Space (wait_queue_head_t · 이벤트 객체별)",
       "contrast": "대기 큐는 특정 사건을 기다리며 CPU에서 내려간 수면 태스크들의 목록이고, 준비 큐는 사건이 이미 충족되어 CPU만 기다리는 태스크 목록입니다.",
       "related": [
-        "C2-01",
-        "DYN-01"
+        "C2-02",
+        "DYN-01",
+        "C2-01"
       ]
     },
     "pcb": {
@@ -639,9 +663,13 @@
       "explanation": "이론서에서는 이를 PCB(Process Control Block)라 부르며, Linux 커널에서는 include/linux/sched.h의 struct task_struct로 구현됩니다. Linux는 프로세스와 커널 스레드를 모두 하나의 task_struct 인스턴스로 다루며, PID, 상태 플래그, mm_struct, files_struct, sched_entity 포인터를 한데 묶어 관리합니다.",
       "location": "Kernel Space (task_struct 슬랩 캐시 · 각 태스크별 1개)",
       "contrast": "Linux에서 프로세스와 스레드는 별개의 구조체가 아니라 task_struct가 mm_struct와 files_struct를 공유하는지 여부로 구분됩니다.",
+      "drill": "C3-01",
       "related": [
-        "C2-01",
-        "LAY-02"
+        "C2-02",
+        "C3-01",
+        "DYN-03",
+        "AUX-01",
+        "DYN-04"
       ]
     },
     "pid_info": {
@@ -654,8 +682,9 @@
       "location": "Kernel Space (task_struct 내부 pid · tgid · children)",
       "contrast": "단일 스레드 프로세스에서는 PID와 TGID가 같지만, 멀티스레드 프로세스에서는 각 스레드가 고유한 커널 PID(TID)를 갖고 동일한 TGID를 공유합니다.",
       "related": [
+        "C3-01",
         "DYN-02",
-        "C2-01"
+        "DYN-03"
       ]
     },
     "reg_context": {
@@ -667,9 +696,11 @@
       "explanation": "스레드가 선점되거나 시스템 콜로 커널에 들어가면 커널은 CPU 레지스터(RIP, RSP, RBP, 범용 레지스터 등)를 커널 스택의 pt_regs와 task_struct->thread(thread_struct)에 저장합니다. 나중에 스케줄러가 이 스레드를 다시 선택하면 저장했던 레지스터를 그대로 복원해 멈춘 지점부터 이어 실행합니다.",
       "location": "Kernel Space (task_struct->thread · 커널 스택 pt_regs)",
       "contrast": "하드웨어 CPU 레지스터는 코어당 1세트뿐이므로 동시에 못 쓰지만, 커널이 태스크마다 레지스터 문맥을 메모리에 저장·복원해 다중 실행을 만듭니다.",
+      "drill": "DYN-04",
       "related": [
+        "C3-01",
+        "DYN-04",
         "LAY-02",
-        "LAY-03",
         "DYN-01"
       ]
     },
@@ -683,8 +714,9 @@
       "location": "Kernel Space (task_struct->mm · /proc/<pid>/maps 출처)",
       "contrast": "같은 프로세스의 스레드들은 mm_struct 포인터를 공유해 CR3 교체가 필요 없지만, 커널 스레드는 mm이 NULL이라 직전 유저 프로세스의 주소 공간을 임시 대여합니다.",
       "related": [
-        "C2-01",
-        "LAY-02",
+        "C3-01",
+        "DYN-03",
+        "AUX-01",
         "LAY-03"
       ]
     },
@@ -698,8 +730,10 @@
       "location": "Kernel Space (task_struct->files · /proc/<pid>/fd 출처)",
       "contrast": "프로세스의 FD 번호는 자기 files_struct 안에서만 의미 있는 지역 정수이고, 실제 읽기·쓰기 오프셋과 VFS inode는 커널의 struct file과 dentry에 연결됩니다.",
       "related": [
+        "C3-01",
         "DYN-01",
-        "C2-01"
+        "DYN-03",
+        "AUX-03"
       ]
     },
     "signal_state": {
@@ -711,9 +745,11 @@
       "explanation": "각 태스크는 아직 처리되지 않은 시그널 목록(sigpending)과 현재 차단 중인 시그널 마스크를 유지하며, 프로세스 전체의 시그널 처리 동작(sighand_struct)을 가리킵니다. 커널 모드에서 사용자 모드로 복귀할 때마다 대기 시그널을 확인해 기본 동작(종료·무시)이나 등록된 핸들러를 실행합니다.",
       "location": "Kernel Space (task_struct->pending · sighand)",
       "contrast": "시그널 핸들러 테이블(sighand)은 보통 스레드 그룹 전체가 공유하지만, 어떤 시그널을 지금 막을지 정하는 시그널 마스크는 스레드마다 독립적으로 설정할 수 있습니다.",
+      "drill": "DYN-05",
       "related": [
-        "LAY-02",
-        "C2-01"
+        "C3-01",
+        "DYN-05",
+        "LAY-02"
       ]
     },
     "sched_entity": {
@@ -725,8 +761,12 @@
       "explanation": "Linux CFS·EEVDF 스케줄러는 task_struct 전체 대신 그 내부에 내장된 struct sched_entity를 레드-블랙 트리의 노드로 삽입합니다. 여기에는 누적 가상 실행 시간(vruntime), 부하 가중치(load_weight), EEVDF 가상 마감 시각과 적격성 계산에 필요한 지연(lag) 값이 저장됩니다.",
       "location": "Kernel Space (task_struct->se · 레드-블랙 트리 노드)",
       "contrast": "PID와 상태는 프로세스 관리 계층이 쓰지만, 스케줄러는 task_struct 안의 sched_entity만 바라보며 다음 실행 대상을 결정합니다.",
+      "drill": "C3-02",
       "related": [
-        "C2-01"
+        "C3-01",
+        "C3-02",
+        "C2-02",
+        "DYN-04"
       ]
     },
     "os_thread": {
@@ -738,9 +778,12 @@
       "explanation": "POSIX 스레드(pthread)는 Linux에서 CLONE_VM·CLONE_FILES 플래그를 준 clone()으로 생성되며, 커널 입장에서는 별도의 task_struct를 가진 1:1 커널 스레드입니다. 커널 스케줄러가 각 스레드를 서로 다른 CPU 코어에 병렬로 배치할 수 있지만, 생성과 문맥 전환 시 커널 진입 비용이 듭니다.",
       "location": "User Space 실행 흐름 ↔ Kernel task_struct (1:1 매핑)",
       "contrast": "프로세스는 주소 공간까지 완전히 분리되어 격리가 강하지만 문맥 전환 시 TLB/CR3 비용이 크고, 스레드는 메모리를 공유해 빠른 대신 동기화가 필수입니다.",
+      "drill": "AUX-01",
       "related": [
-        "C2-01",
-        "LAY-02"
+        "AUX-01",
+        "C3-01",
+        "DYN-04",
+        "C2-02"
       ]
     },
     "coroutine": {
@@ -752,7 +795,9 @@
       "explanation": "Go 고루틴이나 async/await 코루틴(M:N 모델)은 커널 task_struct를 새로 만들지 않고 소수의 OS 워커 스레드 위에서 수만 개가 실행됩니다. I/O가 차단될 시점에 epoll/io_uring과 연동해 사용자 공간 레지스터·스택만 교체(yield)하므로 메모리와 문맥 전환 비용이 극도로 작습니다.",
       "location": "User Space (언어 런타임 스케줄러 · 힙/경량 스택)",
       "contrast": "OS 스레드는 커널이 타이머 인터럽트로 강제 선점하지만, 코루틴은 보통 await·채널 같은 지점에서 자발적으로 양보(협력적 스케줄링)하므로 블록 시 런타임 지원이 필요합니다.",
+      "drill": "AUX-01",
       "related": [
+        "AUX-01",
         "LAY-02",
         "C2-01"
       ]
@@ -767,8 +812,9 @@
       "location": "User Space 가상 주소 공간 (스레드 그룹 공유 mm_struct)",
       "contrast": "서로 다른 프로세스는 별도 가상 주소 공간을 가져 메모리 값이 격리되지만, 같은 프로세스의 스레드는 힙과 전역 변수를 그대로 공유합니다.",
       "related": [
-        "LAY-03",
-        "C2-01"
+        "AUX-01",
+        "C3-01",
+        "LAY-03"
       ]
     },
     "thread_stack": {
@@ -781,7 +827,9 @@
       "location": "User Space (스레드별 mmap 영역) + Kernel 스택(OS 스레드)",
       "contrast": "OS 스레드는 사용자 스택과 16KB 커널 스택 한 쌍을 모두 가지지만, 스택리스 코루틴은 별도 커널 스택 없이 상태 머신 프레임만 힙에 둡니다.",
       "related": [
-        "LAY-02"
+        "AUX-01",
+        "LAY-02",
+        "C3-01"
       ]
     },
     "clone_syscall": {
@@ -794,9 +842,10 @@
       "location": "User→Kernel 경계 (sys_clone → kernel_clone)",
       "contrast": "별도의 스레드 생성 전용 커널 객체가 따로 있는 것이 아니라, clone()의 플래그 비트마스크가 어떤 자원을 부모와 공유할지 결정합니다.",
       "related": [
+        "AUX-01",
+        "DYN-03",
         "DYN-01",
-        "LAY-02",
-        "C2-01"
+        "C2-02"
       ]
     },
     "user_runtime": {
@@ -809,6 +858,7 @@
       "location": "User Space (언어 런타임 · Ring 3 내부)",
       "contrast": "커널 스케줄러는 Ring 0에서 타이머 인터럽트로 모든 프로세스와 OS 스레드를 선점하지만, 사용자 런타임은 커널이 배정한 OS 스레드 내부에서만 코루틴을 다중화합니다.",
       "related": [
+        "AUX-01",
         "LAY-02",
         "C2-01"
       ]
@@ -823,7 +873,9 @@
       "location": "OS 스케줄링 이론 기초 (비선점 선착순 모델)",
       "contrast": "이론적 비선점 FIFO는 긴 작업 하나가 전체를 막는 호위 효과에 취약하지만, 시분할 라운드 로빈은 타임 퀀텀으로 이를 해결합니다.",
       "related": [
-        "C2-01"
+        "AUX-02",
+        "C2-02",
+        "C3-02"
       ]
     },
     "sched_sjf": {
@@ -836,7 +888,9 @@
       "location": "OS 스케줄링 이론 (최적 평균 반환 시간 기준선)",
       "contrast": "SJF는 이론상 평균 반환 시간 최적값을 주지만 미래 실행 시간을 알아야 하므로, 실전 OS는 과거 CPU 사용량으로 추론하는 MLFQ나 가상 실행 시간을 씁니다.",
       "related": [
-        "C2-01"
+        "AUX-02",
+        "C2-02",
+        "C3-02"
       ]
     },
     "sched_rr": {
@@ -849,7 +903,9 @@
       "location": "시분할 스케줄러 기초 (타이머 틱 기반 선점)",
       "contrast": "FIFO가 완료 시간까지 기다려 응답성이 떨어지는 반면, 라운드 로빈은 짧은 작업과 대화형 앱이 수 밀리초 안에 CPU를 잡게 해 응답성을 보장합니다.",
       "related": [
-        "C2-01"
+        "AUX-02",
+        "DYN-04",
+        "C3-02"
       ]
     },
     "sched_mlfq": {
@@ -861,8 +917,11 @@
       "explanation": "MLFQ는 새 작업을 최상위 큐에 넣고 타임 퀀텀을 다 쓰면(CPU 바운드) 아래 큐로 강등하며, 그 전에 I/O로 양보하면(대화형) 우선순위를 유지합니다. 미래 실행 길이를 몰라도 I/O 중심 작업에 빠른 응답을 줄 수 있고, 주기적인 Priority Boost로 낮은 큐의 기아 현상을 방지합니다.",
       "location": "전통 범용 OS 스케줄링 설계 (OSTEP 핵심 모델)",
       "contrast": "단순 고정 우선순위 큐는 낮은 우선순위가 영원히 굶는 기아가 생기지만, MLFQ는 주기적 상향(Priority Boost)으로 기아를 막습니다.",
+      "drill": "AUX-02",
       "related": [
-        "C2-01"
+        "AUX-02",
+        "C3-02",
+        "DYN-04"
       ]
     },
     "cpu_burst": {
@@ -875,7 +934,9 @@
       "location": "워크로드 특성 (top %us 높음 · Runqueue 상주)",
       "contrast": "CPU 바운드 작업은 선점 전까지 CPU를 다 써서 응답 시간보다 총 처리량이 중요하고, I/O 바운드 작업은 잠깐 쓰고 I/O를 기다려 빠른 깨움 응답이 중요합니다.",
       "related": [
-        "C2-01"
+        "AUX-02",
+        "DYN-04",
+        "C3-02"
       ]
     },
     "io_burst": {
@@ -888,7 +949,9 @@
       "location": "워크로드 특성 (대기 큐 ↔ 런큐 빈번한 왕복)",
       "contrast": "I/O 바운드 작업은 타임 슬라이스를 채우기 전에 스스로 CPU를 반납하므로, 스케줄러가 우선순위를 우대해도 전체 CPU 점유율을 독식하지 않습니다.",
       "related": [
-        "C2-01"
+        "AUX-02",
+        "C2-02",
+        "C3-02"
       ]
     },
     "cfs_sched": {
@@ -900,8 +963,12 @@
       "explanation": "Linux 커널 2.6.23부터 기본 스케줄러였던 CFS는 각 태스크의 누적 가상 실행 시간(vruntime)이 균등해지도록 가장 작은 값의 태스크를 먼저 실행했습니다. Linux 6.6부터는 EEVDF(Earliest Eligible Virtual Deadline First)로 발전하여 시간 조각 크기(slice)에 따른 가상 마감 시각을 추가해 지연 민감 작업의 응답성까지 정밀하게 보장합니다.",
       "location": "Kernel Space (kernel/sched/fair.c · SCHED_NORMAL)",
       "contrast": "고정 타임 슬라이스를 큐마다 돌리는 전통 MLFQ와 달리, CFS·EEVDF는 가중치에 비례한 vruntime과 가상 마감으로 지연과 공정성을 동시에 제어합니다.",
+      "drill": "C3-02",
       "related": [
-        "C2-01"
+        "C3-02",
+        "DYN-04",
+        "AUX-02",
+        "C2-02"
       ]
     },
     "vruntime": {
@@ -914,7 +981,9 @@
       "location": "Kernel Space (sched_entity->vruntime · 나노초 단위)",
       "contrast": "실제 벽시계 실행 시간(wall time)은 같더라도 nice 값이 다른 두 프로세스는 vruntime 증가 속도가 달라 결과적으로 받는 CPU 비율이 달라집니다.",
       "related": [
-        "C2-01"
+        "C3-02",
+        "C3-01",
+        "DYN-04"
       ]
     },
     "rbtree_rq": {
@@ -927,7 +996,9 @@
       "location": "Kernel Space (cfs_rq->tasks_timeline · rb_root_cached)",
       "contrast": "단순 배열이나 연결 리스트 큐는 우선순위 삽입·탐색에 O(N)이 걸리지만, 레드-블랙 트리는 수천 개 스레드가 몰려도 일정한 로그 시간 성능을 유지합니다.",
       "related": [
-        "C2-01"
+        "C3-02",
+        "C2-02",
+        "DYN-04"
       ]
     },
     "nice_weight": {
@@ -940,7 +1011,9 @@
       "location": "Kernel Space (prio_to_weight 테이블 · nice/renice 명령)",
       "contrast": "일반 nice 값은 SCHED_NORMAL 태스크 간 상대적 비율만 바꿀 뿐, 실시간 스케줄링(SCHED_FIFO/RR)처럼 다른 작업을 영구 선점하지 않습니다.",
       "related": [
-        "C2-01"
+        "C3-02",
+        "AUX-02",
+        "C2-02"
       ]
     },
     "percpu_rq": {
@@ -953,8 +1026,9 @@
       "location": "Kernel Space (DEFINE_PER_CPU struct rq · 코어별 1개)",
       "contrast": "전역 단일 큐는 코어 간 부하가 자동으로 맞춰지지만 락 병목이 크고, 코어별 큐는 확장성과 캐시 지역성이 뛰어난 대신 별도 부하 분산기가 필요합니다.",
       "related": [
+        "C3-02",
         "LAY-03",
-        "C2-01"
+        "DYN-04"
       ]
     },
     "load_balancer": {
@@ -967,8 +1041,9 @@
       "location": "Kernel Space (kernel/sched/fair.c · load_balance)",
       "contrast": "부하 분산기는 L1/L2 캐시가 식는 비용을 감수하고라도 코어 유휴를 막기 위해 태스크를 이주시킬지 말지 비용 대비 효과를 계산합니다.",
       "related": [
+        "C3-02",
         "LAY-03",
-        "C2-01"
+        "C2-02"
       ]
     },
     "timer_irq": {
@@ -980,9 +1055,12 @@
       "explanation": "사용자 코드가 시스템 콜 없이 계산만 계속하더라도 각 코어의 로컬 APIC 타이머가 주기적(또는 tickless 동적 타이머) 인터럽트를 발생시켜 제어권을 커널로 넘깁니다. scheduler_tick()은 현재 태스크의 vruntime을 갱신하고 타임 슬라이스나 마감 시한이 지났으면 need_resched 플래그를 세워 문맥 전환을 유도합니다.",
       "location": "CPU 코어 로컬 APIC → 커널 scheduler_tick()",
       "contrast": "시스템 콜은 프로세스가 자발적으로 커널에 들어가는 동기 경로이지만, 타이머 인터럽트는 무한 루프 프로세스로부터도 CPU 제어권을 강제로 회수하는 비동기 장치입니다.",
+      "drill": "DYN-04",
       "related": [
-        "LAY-02",
-        "C2-01"
+        "DYN-04",
+        "AUX-02",
+        "C3-02",
+        "LAY-02"
       ]
     },
     "ipc_pipe": {
@@ -994,9 +1072,11 @@
       "explanation": "셸에서 ls | grep 명령을 실행하면 셸이 pipe()로 읽기·쓰기 두 FD를 만든 뒤 fork()로 자식들에게 각각 표준 출력과 입력을 물려줍니다. 데이터는 디스크를 거치지 않고 커널 파이프 버퍼를 통해 흐르며, 버퍼가 비거나 가득 차면 커널이 자동으로 읽기·쓰기 프로세스를 재워 동기화합니다.",
       "location": "Kernel Space (pipefs 메모리 버퍼 ↔ 프로세스 FD 연결)",
       "contrast": "익명 파이프는 파일시스템 경로가 없어 fork()로 FD를 상속받은 관계끼리만 쓸 수 있으며, 메시지 경계 없는 연속 바이트 스트림을 제공합니다.",
+      "drill": "AUX-03",
       "related": [
+        "AUX-03",
         "DYN-01",
-        "C2-01"
+        "DYN-03"
       ]
     },
     "ipc_fifo": {
@@ -1009,6 +1089,8 @@
       "location": "VFS 경로 엔트리(inode) + Kernel pipefs 버퍼",
       "contrast": "익명 파이프가 fork 상속에만 의존한다면 FIFO는 파일 경로를 매개로 무관한 프로세스끼리 만날 수 있게 해 주며, 여전히 단방향 스트림입니다.",
       "related": [
+        "AUX-03",
+        "DYN-01",
         "C2-01"
       ]
     },
@@ -1022,6 +1104,8 @@
       "location": "Kernel Space (net/unix/ · 소켓 버퍼 · VFS/추상 경로)",
       "contrast": "127.0.0.1 루프백 TCP 소켓도 로컬 통신이지만 TCP/IP 계층을 타야 하는 반면, 유닉스 도메인 소켓은 커널 소켓 버퍼 간 직접 복사로 지연과 CPU 비용을 크게 줄입니다.",
       "related": [
+        "AUX-03",
+        "DYN-01",
         "C2-01"
       ]
     },
@@ -1035,6 +1119,7 @@
       "location": "물리 RAM 동일 프레임 (tmpfs /dev/shm ↔ 다중 프로세스 페이지 테이블)",
       "contrast": "파이프와 소켓은 커널이 버퍼 복사와 블로킹 동기화를 자동으로 처리해 주지만, 공유 메모리는 복사가 없는 대신 동기화와 레이스 방지를 개발자가 직접 책임집니다.",
       "related": [
+        "AUX-03",
         "LAY-03",
         "C2-01"
       ]
@@ -1049,7 +1134,9 @@
       "location": "Kernel Space (/dev/mqueue · 커널 메시지 리스트)",
       "contrast": "파이프는 보낸 크기와 무관하게 경계 없는 바이트 스트림으로 섞이지만, 메시지 큐는 보낸 단위(레코드)와 우선순위를 커널이 보존해 전달합니다.",
       "related": [
-        "C2-01"
+        "AUX-03",
+        "C2-01",
+        "C2-02"
       ]
     },
     "kernel_pipe_buf": {
@@ -1062,6 +1149,7 @@
       "location": "Kernel Space (pipe_buffer 페이지 배열 · sk_buff 큐)",
       "contrast": "커널 IPC 버퍼를 거치면 두 번의 메모리 복사와 시스템 콜 비용이 들지만, 프로세스 간 메모리 격리가 깨지지 않고 흐름 제어가 자동으로 보장됩니다.",
       "related": [
+        "AUX-03",
         "DYN-01",
         "C2-01"
       ]
@@ -1075,9 +1163,12 @@
       "explanation": "kill() 시스템 콜이나 CPU 예외(SIGSEGV), 터미널 Ctrl+C(SIGINT)가 발생하면 커널은 대상 task_struct의 pending 비트맵에 해당 시그널 비트를 세웁니다. 실제 시그널 처리는 대상 스레드가 커널 모드에서 사용자 모드로 복귀하기 직전에 실행되며, SIGKILL(9)과 SIGSTOP은 프로세스가 가로채거나 무시할 수 없습니다.",
       "location": "Kernel Space (kill 시스템 콜 → 대상 태스크 유저 복귀 경계)",
       "contrast": "파이프나 소켓이 대량 데이터를 주고받는 통신 채널이라면, 시그널은 데이터 본문 없이 번호(와 최소 정보)만 전달해 비동기 제어 흐름을 깨우는 알림 수단입니다.",
+      "drill": "DYN-05",
       "related": [
-        "LAY-02",
-        "C2-01"
+        "DYN-05",
+        "AUX-03",
+        "C3-01",
+        "LAY-02"
       ]
     },
     "shared_state": {

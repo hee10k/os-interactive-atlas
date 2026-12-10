@@ -5,6 +5,10 @@
     {
       "id": "p1",
       "title": "1. 입문 · 컴퓨터 구조와 OS 역할"
+    },
+    {
+      "id": "p2",
+      "title": "2. 프로세스 · 스레드 · CPU 스케줄링"
     }
   ],
   "order": [
@@ -14,7 +18,16 @@
     "DYN-01",
     "LAY-03",
     "DYN-02",
-    "C2-01"
+    "C2-01",
+    "C2-02",
+    "C3-01",
+    "DYN-03",
+    "AUX-01",
+    "DYN-04",
+    "AUX-02",
+    "C3-02",
+    "DYN-05",
+    "AUX-03"
   ],
   "nav": {
     "kernel": "C2-01",
@@ -27,14 +40,38 @@
     "initramfs": "DYN-02",
     "systemd": "DYN-02",
     "interrupt": "LAY-02",
-    "virt_mem": "LAY-03"
+    "virt_mem": "LAY-03",
+    "proc_sched": "C2-02",
+    "process": "C2-02",
+    "pcb": "C3-01",
+    "cfs_sched": "C3-02",
+    "os_thread": "AUX-01",
+    "coroutine": "AUX-01",
+    "sched_mlfq": "AUX-02",
+    "ipc_pipe": "AUX-03",
+    "timer_irq": "DYN-04",
+    "signal_delivery": "DYN-05",
+    "signal_state": "DYN-05",
+    "sched_entity": "C3-02",
+    "reg_context": "DYN-04",
+    "state_new": "DYN-03",
+    "ready_queue": "C3-02"
   },
   "parentMap": {
     "LAY-02": "C1-01",
     "DYN-01": "LAY-02",
     "LAY-03": "C1-01",
     "DYN-02": "C1-01",
-    "C2-01": "C1-01"
+    "C2-01": "C1-01",
+    "C2-02": "C2-01",
+    "C3-01": "C2-02",
+    "DYN-03": "C2-02",
+    "AUX-01": "C2-02",
+    "DYN-04": "C2-02",
+    "AUX-02": "C2-02",
+    "C3-02": "C2-02",
+    "DYN-05": "C2-02",
+    "AUX-03": "C2-02"
   },
   "layerSets": {
     "LAY": [
