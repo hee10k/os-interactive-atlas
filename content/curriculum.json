@@ -13,6 +13,10 @@
     {
       "id": "p3",
       "title": "3. 병행성 · 동기화 · 교착 상태"
+    },
+    {
+      "id": "p4",
+      "title": "4. 가상 메모리 · 주소 변환 · 페이징"
     }
   ],
   "order": [
@@ -38,7 +42,16 @@
     "DYN-07",
     "AUX-04",
     "AUX-05",
-    "AUX-06"
+    "AUX-06",
+    "C2-04",
+    "LAY-04",
+    "AUX-07",
+    "C3-04",
+    "DYN-08",
+    "DYN-09",
+    "AUX-08",
+    "C3-05",
+    "DYN-10"
   ],
   "nav": {
     "kernel": "C2-01",
@@ -51,7 +64,48 @@
     "initramfs": "DYN-02",
     "systemd": "DYN-02",
     "interrupt": "LAY-02",
-    "virt_mem": "LAY-03",
+    "virt_mem": "C2-04",
+    "virtual_memory": "C2-04",
+    "mm_struct": "LAY-04",
+    "vma_region": "LAY-04",
+    "aslr_rand": "LAY-04",
+    "text_seg": "LAY-04",
+    "data_bss_seg": "LAY-04",
+    "heap_seg": "LAY-04",
+    "mmap_seg": "DYN-09",
+    "contig_alloc": "AUX-07",
+    "free_list": "AUX-07",
+    "ext_frag": "AUX-07",
+    "segmentation": "AUX-07",
+    "paging_4k": "AUX-07",
+    "int_frag": "AUX-07",
+    "mmu": "C3-04",
+    "tlb_cache": "C3-04",
+    "cr3_reg": "C3-04",
+    "pt_pml4": "C3-04",
+    "pt_pdpt": "C3-04",
+    "pt_pd": "C3-04",
+    "pt_pte": "C3-04",
+    "huge_pages": "C3-04",
+    "page_walker": "DYN-08",
+    "page_fault_handler": "DYN-08",
+    "repl_opt": "AUX-08",
+    "repl_fifo": "AUX-08",
+    "repl_lru": "AUX-08",
+    "repl_clock": "AUX-08",
+    "active_inactive_lru": "AUX-08",
+    "working_set": "AUX-08",
+    "thrashing": "AUX-08",
+    "swap_space": "AUX-08",
+    "phys_frame": "C3-05",
+    "buddy_alloc": "C3-05",
+    "order_freelist": "C3-05",
+    "slab_alloc": "C3-05",
+    "slab_cache_obj": "C3-05",
+    "kmalloc_api": "C3-05",
+    "vmalloc_api": "C3-05",
+    "kswapd_daemon": "DYN-10",
+    "oom_killer": "DYN-10",
     "proc_sched": "C2-02",
     "process": "C2-02",
     "pcb": "C3-01",
@@ -120,7 +174,16 @@
     "DYN-07": "C3-03",
     "AUX-04": "C2-03",
     "AUX-05": "C2-03",
-    "AUX-06": "C2-03"
+    "AUX-06": "C2-03",
+    "C2-04": "C2-01",
+    "LAY-04": "C2-04",
+    "AUX-07": "C2-04",
+    "C3-04": "C2-04",
+    "DYN-08": "C3-04",
+    "DYN-09": "C2-04",
+    "AUX-08": "C2-04",
+    "C3-05": "C2-04",
+    "DYN-10": "C2-04"
   },
   "layerSets": {
     "LAY": [
@@ -135,6 +198,10 @@
       [
         "LAY-03",
         "캐시 계층"
+      ],
+      [
+        "LAY-04",
+        "가상 주소 공간"
       ]
     ]
   }

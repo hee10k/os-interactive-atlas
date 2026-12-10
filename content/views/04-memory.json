@@ -1,0 +1,1634 @@
+[
+  {
+    "id": "C2-04",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "graph",
+    "title": "가상 메모리 시스템 전체 구조",
+    "scope": "가상 주소 · 변환 · 회수 (C2)",
+    "summary": "프로세스별 독립 가상 주소 공간(mm_struct · VMA), CPU의 MMU · TLB 하드웨어 주소 변환, 그리고 실제 물리 RAM 프레임과 페이지 캐시 · 스왑 · kswapd 회수 · OOM Killer까지 가상 메모리 서브시스템 전체를 조망합니다.",
+    "chapter": "운영체제가 프로세스마다 수백 테라바이트 규모의 연속되고 격리된 메모리를 제공하는 핵심 메커니즘이 바로 **가상 메모리(Virtual Memory)**입니다. 실제 서버에 꽂힌 물리 RAM 용량이 제한되어 있더라도 각 프로세스는 서로의 주소를 침범하지 않고 독립된 주소 공간에서 안전하게 실행됩니다.\n\n#### 동작과 관계\n\n왼쪽 **프로세스 가상 주소 공간** 계층에서 커널은 각 프로세스의 `task_struct`마다 `mm_struct`를 연결해 전체 메모리 맵을 관리하고, 코드 · 힙 · `mmap` · 스택 같은 구간을 `VMA(vm_area_struct)`로 기술합니다. 프로세스가 가상 주소로 메모리에 접근하면 가운데 **하드웨어 주소 변환** 계층의 `TLB`가 최근 변환 결과를 1클럭 이내로 먼저 조회하고, TLB 미스 시 `MMU`가 4단계 페이지 테이블을 순회해 물리 주소를 찾고 읽기 · 쓰기 · 실행 권한을 검증합니다.\n\n오른쪽 **물리 메모리 · 회수 · OOM** 계층에서는 변환된 실제 `물리 페이지 프레임(4KB)`에 익명 메모리와 디스크 파일용 `OS 페이지 캐시`가 공존합니다. 가용 프레임이 부족해지면 `kswapd` 백그라운드 데몬이 오래 안 쓴 페이지 캐시를 비우거나 익명 페이지를 `스왑 공간`으로 내보내고, 이 회수마저 실패하는 극한 상황에서는 `OOM Killer`가 점수가 가장 높은 프로세스를 강제 종료해 시스템 전체 정지를 막습니다.\n\n- **내부 구조 드릴다운**: `mm_struct`나 `VMA`를 더블클릭하면 프로세스 가상 주소 레이아웃(`LAY-04`)으로, `MMU`나 `TLB`를 더블클릭하면 4단계 페이지 테이블 내부 구조(`C3-04`)로, `물리 페이지 프레임`을 더블클릭하면 커널 Buddy · SLUB 할당기(`C3-05`)로 이동합니다.\n- **회수 · 교체 연결**: `스왑 공간`을 더블클릭하면 페이지 교체 정책과 스래싱(`AUX-08`)으로, `kswapd`나 `OOM Killer`를 더블클릭하면 메모리 압박 대응 흐름(`DYN-10`)으로 바로 연결됩니다.\n\n#### 핵심 구분\n\n**가상 메모리 크기(`VSZ` / `VmSize`)와 실제 물리 메모리 점유량(`RSS` / `VmRSS`)은 전혀 다릅니다.** 프로세스가 `malloc()`이나 `mmap()`으로 10GB를 예약하더라도 커널은 `mm_struct`의 VMA 구간만 기록해 둘 뿐 물리 RAM 프레임을 즉시 배정하지 않습니다. 실제로 해당 주소를 처음 읽거나 쓰는 시점에 페이지 폴트가 발생하면서 필요한 4KB 프레임만 지연 할당(Demand Paging)됩니다.\n\n또한 서버에서 `free -h`의 `free` 열이 작더라도 당장 메모리 고갈을 뜻하지 않습니다. 커널이 남는 프레임을 `OS 페이지 캐시`로 활용하다가 프로세스가 새 메모리를 요청하면 즉시 회수해 내어 주므로, 실제 가용 여력은 항상 `available` 열을 기준으로 판단해야 합니다.",
+    "docsKeywords": "man 1 free, man 1 vmstat, man 1 pmap, docs.kernel.org/admin-guide/mm/concepts",
+    "refs": ["ostep", "kernel_mm", "man_free", "man_vmstat", "man_pmap", "kernel_oom"],
+    "related": ["C2-01", "LAY-04", "AUX-07", "C3-04", "DYN-08", "DYN-09", "AUX-08", "C3-05", "DYN-10"],
+    "faqs": [
+      [
+        "프로세스가 16GB RAM 장비에서 어떻게 128TB짜리 가상 주소 공간을 가질 수 있나요?",
+        "가상 주소 공간은 0번지부터 사용할 수 있는 잠재적 주소 범위일 뿐, 실제로 사용한 페이지만 물리 RAM 프레임에 매핑되기 때문입니다. 커널은 VMA 목록으로 예약된 구간만 추적하고 실제 접근 시점에 4KB 물리 프레임을 할당합니다.",
+        "go",
+        "LAY-04",
+        "가상 주소 레이아웃 보기"
+      ],
+      [
+        "MMU와 TLB는 소프트웨어 커널 기능인가요, CPU 하드웨어인가요?",
+        "모두 CPU 칩 내부에 구현된 하드웨어 장치입니다. 커널(소프트웨어)이 페이지 테이블 자료구조를 메모리에 작성해 두면, CPU가 매 명령어를 실행할 때마다 MMU와 TLB 하드웨어가 나노초 단위로 주소를 변환하고 권한을 검사합니다.",
+        "go",
+        "C3-04",
+        "MMU·페이지 테이블 보기"
+      ],
+      [
+        "페이지 캐시와 익명 힙 메모리는 물리 RAM 부족 시 어떻게 다르게 회수되나요?",
+        "수정되지 않은 Clean 페이지 캐시는 디스크에 원본이 있으므로 kswapd가 기록 없이 즉시 버릴 수 있습니다. 반면 힙과 스택 같은 익명 페이지는 디스크 원본이 없어 스왑 공간에 저장한 뒤에야 프레임을 회수할 수 있습니다.",
+        "go",
+        "DYN-10",
+        "kswapd·OOM 흐름 보기"
+      ]
+    ],
+    "check": {
+      "q": "Linux 서버에서 프로세스가 mmap()으로 4GB 익명 메모리를 예약했지만 아직 데이터를 쓰지 않았을 때, 가상 메모리 서브시스템의 상태로 가장 정확한 설명은 무엇인가요?",
+      "c": [
+        "커널이 즉시 Buddy 할당기에서 4GB 연속 물리 RAM 프레임을 꺼내 프로세스에 배정한다",
+        "프로세스의 mm_struct에 4GB VMA 구간이 등록되지만, 실제 물리 RAM 프레임은 첫 접근 시 페이지 폴트가 날 때까지 소비되지 않는다",
+        "MMU가 4GB 전체를 스왑 파티션에 미리 기록한 뒤 TLB에 모든 엔트리를 채워 둔다"
+      ],
+      "a": 1,
+      "why": "Linux는 Demand Paging을 사용하므로 mmap() 시점에는 mm_struct 안에 VMA 영역만 생성하고 물리 프레임을 즉시 붙이지 않습니다. 실제 읽기나 쓰기 접근이 일어나 페이지 폴트가 발생할 때 비로소 4KB 프레임이 연결됩니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 3,
+      "colW": 316,
+      "rowH": 164,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-va",
+        "label": "프로세스 가상 주소 공간",
+        "nodes": ["virtual_memory", "mm_struct", "vma_region"],
+        "tone": "green"
+      },
+      {
+        "id": "g-hw",
+        "label": "하드웨어 주소 변환 (MMU · TLB)",
+        "nodes": ["tlb_cache", "mmu"],
+        "tone": "purple"
+      },
+      {
+        "id": "g-phys",
+        "label": "물리 메모리 · 페이지 캐시 · 회수 · OOM",
+        "nodes": ["page_cache", "phys_frame", "swap_space", "kswapd_daemon", "oom_killer"],
+        "tone": "blue"
+      }
+    ],
+    "nodes": [
+      { "id": "virtual_memory", "col": 0, "row": 0, "tone": "green" },
+      { "id": "mm_struct", "col": 0, "row": 1, "tone": "blue" },
+      { "id": "vma_region", "col": 0, "row": 2, "tone": "purple" },
+      { "id": "tlb_cache", "col": 1, "row": 0, "tone": "amber" },
+      { "id": "mmu", "col": 1, "row": 1, "tone": "purple" },
+      { "id": "page_cache", "col": 2, "row": 0, "tone": "green" },
+      { "id": "phys_frame", "col": 2, "row": 1, "tone": "blue" },
+      { "id": "swap_space", "col": 2, "row": 2, "tone": "amber" },
+      { "id": "kswapd_daemon", "col": 3, "row": 0, "tone": "slate" },
+      { "id": "oom_killer", "col": 3, "row": 1, "tone": "red" }
+    ],
+    "edges": [
+      {
+        "source": "virtual_memory",
+        "target": "mm_struct",
+        "label": "task_struct->mm",
+        "labelKo": "프로세스 맵 관리",
+        "kind": "추상화 구현",
+        "kindCode": "O",
+        "explanation": "운영체제가 프로세스마다 제공하는 독립된 가상 주소 공간 추상화는 Linux 커널 내부에서 mm_struct 객체로 구현되어 PGD와 영역 목록을 유지합니다."
+      },
+      {
+        "source": "mm_struct",
+        "target": "vma_region",
+        "label": "mm_mt Maple Tree",
+        "labelKo": "VMA 구간 목록",
+        "kind": "자료구조 포함",
+        "kindCode": "O",
+        "explanation": "mm_struct는 코드, 데이터, 힙, mmap, 스택 같은 연속된 가상 메모리 영역을 vm_area_struct(VMA) 단위로 나누어 메이플 트리에 정렬해 관리합니다."
+      },
+      {
+        "source": "virtual_memory",
+        "target": "tlb_cache",
+        "label": "VA page lookup",
+        "labelKo": "1차 TLB 조회",
+        "kind": "하드웨어 캐시",
+        "kindCode": "A",
+        "explanation": "CPU가 가상 주소에 접근할 때 가장 먼저 TLB 연관 캐시에서 최근 변환된 가상 페이지 대 물리 프레임 매핑을 찾아 1클럭 내에 주소를 얻습니다."
+      },
+      {
+        "source": "tlb_cache",
+        "target": "mmu",
+        "label": "TLB miss -> page walk",
+        "labelKo": "미스 시 MMU 탐색",
+        "kind": "변환 폴백",
+        "kindCode": "F",
+        "explanation": "TLB에 해당 가상 페이지 매핑이 없으면 MMU 내부의 하드웨어 페이지 워커가 CR3와 4단계 페이지 테이블을 순회해 물리 주소를 찾아 TLB에 채웁니다."
+      },
+      {
+        "source": "mm_struct",
+        "target": "mmu",
+        "label": "pgd -> CR3 register",
+        "labelKo": "PGD 기준 전달",
+        "kind": "문맥 연결",
+        "kindCode": "A",
+        "explanation": "커널이 다른 프로세스로 문맥을 전환할 때 새 mm_struct가 보유한 최상위 페이지 디렉터리(pgd) 물리 주소를 CPU의 CR3 레지스터에 적재합니다."
+      },
+      {
+        "source": "vma_region",
+        "target": "mmu",
+        "label": "VMA permission & #PF",
+        "labelKo": "권한·폴트 규칙 연계",
+        "kind": "접근 검증",
+        "kindCode": "L",
+        "explanation": "커널은 각 VMA의 읽기·쓰기·실행 정책을 페이지 테이블 엔트리 권한 비트에 반영하며, 매핑 없는 접근 시 MMU가 페이지 폴트를 일으켜 VMA를 대조하게 합니다."
+      },
+      {
+        "source": "mmu",
+        "target": "phys_frame",
+        "label": "PFN + page offset",
+        "labelKo": "물리 프레임 변환",
+        "kind": "주소 변환",
+        "kindCode": "D",
+        "explanation": "MMU가 페이지 테이블 엔트리에서 물리 프레임 번호(PFN)를 구한 뒤 하위 12비트 오프셋과 결합하면 최종 물리 RAM 바이트 주소가 완성됩니다."
+      },
+      {
+        "source": "phys_frame",
+        "target": "page_cache",
+        "label": "file-backed frames",
+        "labelKo": "파일 캐시 공유",
+        "kind": "자원 공유",
+        "kindCode": "D",
+        "explanation": "커널은 유휴 물리 페이지 프레임을 파일 백업 페이지 캐시로 활용해 디스크 블록을 캐싱하며, 프로세스가 필요로 하면 언제든 회수해 재할당합니다."
+      },
+      {
+        "source": "phys_frame",
+        "target": "swap_space",
+        "label": "anon swap-out / swap-in",
+        "labelKo": "익명 페이지 대피",
+        "kind": "보조 저장소 이동",
+        "kindCode": "S",
+        "explanation": "디스크 원본 파일이 없는 힙·스택 같은 익명 페이지는 물리 RAM이 부족할 때 디스크의 스왑 공간으로 내보냈다가 다시 접근할 때 Major Fault로 복원합니다."
+      },
+      {
+        "source": "page_cache",
+        "target": "kswapd_daemon",
+        "label": "reclaim clean pages",
+        "labelKo": "클린 캐시 회수",
+        "kind": "백그라운드 회수",
+        "kindCode": "A",
+        "explanation": "여유 메모리가 Low Watermark 아래로 내려가면 kswapd가 깨어나 수정되지 않은 파일 페이지 캐시 프레임을 디스크 쓰기 없이 즉시 회수합니다."
+      },
+      {
+        "source": "phys_frame",
+        "target": "kswapd_daemon",
+        "label": "low watermark wakeup",
+        "labelKo": "워터마크 압박 감지",
+        "kind": "상태 감시",
+        "kindCode": "O",
+        "explanation": "메모리 존의 남은 물리 프레임 개수가 Low Watermark 기준선 아래로 감소하면 할당기가 kswapd 백그라운드 스레드를 깨워 회수를 시작시킵니다."
+      },
+      {
+        "source": "kswapd_daemon",
+        "target": "oom_killer",
+        "label": "reclaim exhausted -> OOM",
+        "labelKo": "회수 실패 시 발동",
+        "kind": "장애 방어",
+        "kindCode": "F",
+        "explanation": "페이지 캐시 회수와 스왑 아웃을 모두 시도해도 Min Watermark를 복구하지 못하면 커널 패닉 대신 OOM Killer가 최후 수단으로 호출됩니다."
+      },
+      {
+        "source": "phys_frame",
+        "target": "oom_killer",
+        "label": "free frames on SIGKILL",
+        "labelKo": "종료·프레임 반환",
+        "kind": "자원 복구",
+        "kindCode": "F",
+        "explanation": "OOM Killer가 oom_score가 가장 높은 프로세스에 SIGKILL을 전송해 종료시키면 그 프로세스가 쥐고 있던 물리 RAM 프레임이 대량으로 풀려납니다."
+      },
+      {
+        "source": "swap_space",
+        "target": "oom_killer",
+        "label": "swap full triggers OOM",
+        "labelKo": "스왑 고갈 시 OOM",
+        "kind": "한계 도달",
+        "kindCode": "F",
+        "explanation": "스왑 공간까지 가득 차거나 스왑이 꺼진 상태에서 익명 메모리를 더는 대피시킬 수 없으면 메모리 고갈이 확정되어 OOM Killer가 동작합니다."
+      }
+    ]
+  },
+  {
+    "id": "LAY-04",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "layout",
+    "template": "memory-map",
+    "title": "프로세스 가상 주소 공간 레이아웃 (Text · Data · BSS · Heap · mmap · Stack · Kernel)",
+    "subtitle": "고주소에서 저주소로 배치된 가상 세그먼트와 비연속 물리 RAM 프레임 · 권한 보호 구조",
+    "scope": "가상 주소 레이아웃 · 세그먼트",
+    "summary": "64비트 Linux 프로세스의 가상 주소 공간이 상단 Kernel Space부터 Stack, mmap 공유 라이브러리, Heap, Data/BSS, 최하단 Text 영역까지 어떻게 배치되며, 각각 어떤 물리 RAM 프레임과 접근 권한 보호를 받는지 비교합니다.",
+    "chapter": "실행 중인 Linux 프로세스의 `/proc/<pid>/maps`나 `pmap` 출력을 열어 보면 수많은 메모리 구간이 위아래로 배치되어 있습니다. 겉보기에는 한 줄로 연속된 가상 주소이지만, 실제로는 목적과 수정 가능 여부, 실행 권한에 따라 여섯 개 계층으로 나뉘어 관리됩니다.\n\n#### 동작과 관계\n\n왼쪽 열은 가상 주소 공간을 높은 번지(`0xFFFF...`)에서 낮은 번지(`0x0000...`) 방향으로 내려가며 보여 줍니다. 최상단 **Kernel Space**는 모든 프로세스 페이지 테이블 상단에 매핑되지만 `U/S=0` 비트로 사용자 모드 접근이 차단되어 있습니다. 사용자 영역 상단 **Stack**은 함수 호출마다 아래로(`↓`) 자라며, 중간 **mmap 영역**에는 동적 라이브러리(`.so`)와 파일 매핑이 놓입니다. 그 아래 **Heap**은 `brk()`와 `malloc()`으로 위로(`↑`) 확장되고, 하단의 **Data · BSS**와 **Text**가 전역 변수와 기계어 명령어를 담습니다.\n\n오른쪽 열은 이 가상 영역들이 실제 물리 RAM에서 어떻게 달라지는지 보여 줍니다. **ASLR**은 부팅 시점이 아니라 `execve()` 실행마다 Text(PIE)·Heap·mmap·Stack의 시작 주소를 무작위화하고, `mmap`과 `Heap`의 빈 공간은 접근 전까지 프레임을 소비하지 않는 **지연 할당**을 따릅니다. 반면 `Text`와 공유 라이브러리는 여러 프로세스가 동일한 읽기·실행 전용(`R-X`) 물리 프레임을 **공유 매핑**으로 함께 씁니다.\n\n- **비연속 물리 배치**: 가상 주소 공간에서 인접한 두 4KB 페이지라도 물리 RAM에서는 완전히 떨어져 있는 임의의 프레임에 매핑됩니다.\n- **W^X 보안 원칙**: 현대 OS는 실행 가능한 코드(`Text`, `R-X`)에는 쓰기를 막고, 쓰기 가능한 데이터(`Data`, `Heap`, `Stack`, `RW-`)에는 `NX` 비트로 코드 실행을 금지합니다.\n\n#### 핵심 구분\n\n**Stack과 Heap은 서로를 향해 마주 보고 자라지만 성장 방식과 충돌 방지 장치가 다릅니다.** Heap은 `brk()` 호출이나 128KB 이상 대용량 `mmap()`을 통해 커널 VMA 경계를 늘리며 사용량이 유지되는 반면, Stack은 함수 호출 시 자동으로 아래로 확장되다가 커널이 `8MB(ulimit -s)` 경계 아래에 심어 둔 접근 불가 **가드 페이지(Guard Page)**를 밟으면 즉시 `SIGSEGV`로 스택 오버플로를 잡아냅니다.\n\n또한 `.data`와 `.bss`는 모두 전역 변수를 담지만, 초기값이 있는 `.data`는 실행 파일에서 값을 읽어 `CoW` 비공개 매핑으로 올리고, 초기값이 0인 `.bss`는 실행 파일 용량을 차지하지 않은 채 실행 시 0으로 채워진 프레임을 지연 할당받는 차이가 있습니다.",
+    "docsKeywords": "man 1 pmap, man 5 proc, man 2 mmap, man 2 brk, ASLR randomize_va_space",
+    "refs": ["ostep", "kernel_mm", "man_pmap", "man_mmap", "man_proc"],
+    "related": ["C2-04", "LAY-02", "LAY-03", "C3-01", "DYN-08", "DYN-09"],
+    "faqs": [
+      [
+        "Stack은 아래로 자라고 Heap은 위로 자라면 둘이 중간에서 만나 덮어쓰지 않나요?",
+        "과거 32비트 환경에서는 주소 공간이 좁아 중간에서 가까워질 수 있었지만, 64비트 환경에서는 사용자 가상 공간만 128TB에 달합니다. 게다가 커널이 스택 아래쪽 경계에 접근 권한이 없는 가드 페이지를 두므로, 스택이 상한(ulimit -s, 기본 8MB)을 넘으면 즉시 SIGSEGV 예외로 차단됩니다.",
+        "find",
+        "LAY-04|l4-phys-stack",
+        "스택 가드 페이지 보기"
+      ],
+      [
+        "같은 프로그램이나 libc.so를 100개 프로세스가 실행하면 RAM을 100배 차지하나요?",
+        "아닙니다. Text 영역과 공유 라이브러리(.so)의 코드 섹션은 쓰기 금지(r-xp)이므로 커널 페이지 캐시 안의 동일한 물리 프레임을 100개 프로세스의 페이지 테이블이 함께 가리킵니다. 실제 프로세스별 추가 비용은 각자의 수정 데이터(.data, Heap, Stack)와 페이지 테이블뿐입니다.",
+        "find",
+        "LAY-04|l4-phys-text",
+        "공유 바이너리 캐시 보기"
+      ],
+      [
+        "내 프로세스의 실제 가상 주소 배치와 ASLR 적용 결과를 확인하려면 어떤 명령을 쓰나요?",
+        "Linux에서 pmap -x <PID> 또는 cat /proc/<PID>/maps를 실행하면 Text, Data, Heap, libc.so(mmap), [stack], [vsyscall]의 가상 주소 범위와 r-xp·rw-p 권한, RSS 점유량을 한눈에 확인할 수 있습니다.",
+        "find",
+        "LAY-04|l4-phys-mmap",
+        "ASLR·공유 라이브러리 보기"
+      ]
+    ],
+    "check": {
+      "q": "64비트 Linux 프로세스의 가상 주소 공간 배치와 권한 설계에서 보안 취약점(코드 변조·스택 실행 공격)을 막기 위해 커널과 MMU가 함께 적용하는 원칙으로 가장 정확한 것은 무엇인가요?",
+      "c": [
+        "Text 세그먼트는 쓰기를 막고(R-X) Data·Heap·Stack에는 실행 금지(NX)를 걸며, ASLR로 세그먼트 시작 주소를 무작위화한다",
+        "모든 사용자 세그먼트에 읽기·쓰기·실행(RWX) 권한을 부여해 페이지 폴트 발생을 완전히 없앤다",
+        "Kernel Space 영역의 U/S 비트를 User(1)로 열어 두어 사용자 앱이 시스템 콜 없이 직접 커널 함수를 호출하게 한다"
+      ],
+      "a": 0,
+      "why": "현대 OS는 쓰기와 실행을 동시에 허용하지 않는 W^X(Write XOR Execute) 원칙에 따라 Text는 R-X, 데이터·힙·스택은 RW-/NX로 분리하고, ASLR로 주소를 무작위화해 메모리 공격을 방어합니다."
+    },
+    "columns": [
+      {
+        "id": "col-va",
+        "title": "가상 주소 공간 (고주소 0xFFFF... → 저주소 0x0000...)",
+        "tone": "blue",
+        "slots": [
+          {
+            "id": "l4-kernel",
+            "label": "Kernel Space (Ring 0)",
+            "sub": "0xFFFF8000... 이상 커널 전용 가상 대역",
+            "element": "kernel_stack",
+            "tone": "red",
+            "explanation": "64비트 가상 주소 공간의 최상단 절반(0xFFFF800000000000 이상)은 커널 코드, 커널 직접 매핑, 스레드별 커널 스택이 위치하는 영역입니다. 모든 프로세스의 페이지 테이블 상단에 공통 매핑되므로 시스템 콜 시 주소 공간 전체를 갈아엎지 않아도 되지만, Ring 3에서는 접근할 수 없습니다.",
+            "location": "가상 주소 최상단 (Ring 0 전용 · 시스템 콜·인터럽트 시 진입)",
+            "contrast": "사용자 공간(0x0000...~0x7FFF...)과 달리 커널 공간은 모든 프로세스가 상위 매핑을 공유하며 U/S 비트로 보호됩니다.",
+            "related": ["LAY-02", "C2-04", "C3-04"]
+          },
+          {
+            "id": "l4-stack",
+            "label": "Stack (↓ 아래로 성장)",
+            "sub": "지역 변수 · 매개변수 · 함수 복귀 주소",
+            "element": "user_stack",
+            "tone": "green",
+            "explanation": "사용자 공간 상단에서 시작해 함수가 중첩 호출될 때마다 스택 포인터(RSP)가 낮은 주소 방향으로 내려가며 스택 프레임을 쌓습니다. 지역 변수와 함수 복귀 주소를 저장하며, 멀티스레드 프로세스에서는 주 스레드 외 각 워커 스레드마다 별도 스택이 mmap 영역에 추가 배치됩니다.",
+            "location": "사용자 가상 주소 상단 (/proc/<pid>/maps의 [stack])",
+            "contrast": "스택은 함수 호출·반환에 따라 자동으로 생성되고 회수되지만, 힙은 malloc/free로 명시적 수명을 관리합니다.",
+            "related": ["LAY-02", "AUX-01", "DYN-08"]
+          },
+          {
+            "id": "l4-mmap",
+            "label": "mmap · 공유 라이브러리 (.so)",
+            "sub": "libc.so 등 동적 라이브러리 · 파일 매핑 · 대형 익명",
+            "element": "mmap_seg",
+            "tone": "purple",
+            "explanation": "스택과 힙 사이의 거대한 빈 공간에는 동적 링커가 올린 공유 라이브러리(.so)와 mmap() 시스템 콜로 생성한 파일·익명 메모리 매핑이 자리 잡습니다. glibc malloc도 128KB 이상 대용량 할당은 힙 경계(brk) 대신 mmap()을 사용해 해제 시 즉시 OS에 메모리를 반납합니다.",
+            "location": "사용자 가상 공간 중간 영역 (/proc/<pid>/maps 다수 VMA)",
+            "contrast": "brk 기반 힙은 끝 경계만 움직일 수 있어 중간 구멍 반환이 어렵지만, mmap 영역은 독립 VMA 단위로 즉시 munmap() 해제가 가능합니다.",
+            "related": ["DYN-09", "C2-04", "DYN-08"]
+          },
+          {
+            "id": "l4-heap",
+            "label": "Heap (↑ 위로 성장 · brk/malloc)",
+            "sub": "런타임 동적 객체 · start_brk → brk 확장",
+            "element": "heap_seg",
+            "tone": "amber",
+            "explanation": "BSS 영역 바로 위에서 시작해 높은 주소 방향으로 자라는 동적 메모리 풀입니다. 프로그램이 brk()/sbrk() 시스템 콜로 program break를 위로 밀어 올리면 커널이 VMA를 확장하고, glibc ptmalloc이나 jemalloc 같은 사용자 할당기가 이 공간을 작은 청크로 쪼개 malloc()에 내줍니다.",
+            "location": "BSS 상단 ~ program break (/proc/<pid>/maps의 [heap])",
+            "contrast": "힙 확장은 VMA 크기만 늘리는 빠른 작업이며 실제 물리 프레임은 프로그램이 해당 주소를 쓸 때 지연 할당됩니다.",
+            "related": ["C2-04", "DYN-09", "C3-05"]
+          },
+          {
+            "id": "l4-data",
+            "label": "Data · BSS (전역·정적 변수)",
+            "sub": "초기화된 전역(.data) · 0 초기화 전역(.bss)",
+            "element": "data_bss_seg",
+            "tone": "blue",
+            "explanation": "프로그램이 시작될 때부터 종료될 때까지 유지되는 전역 변수와 정적(static) 변수가 배치되는 구역입니다. 초기값이 있는 .data는 ELF 실행 파일에서 읽어 오고, 초기값이 0인 .bss는 디스크 파일 크기를 아끼기 위해 실행 시 0으로 채워진 페이지로만 매핑됩니다.",
+            "location": "Text 세그먼트 위 · ELF .data 및 .bss VMA 구간",
+            "contrast": "지역 변수가 스택에 놓여 함수 종료 시 사라지는 반면, Data와 BSS 변수는 프로세스 전체 수명 동안 고정 가상 주소를 유지합니다.",
+            "related": ["C3-01", "DYN-03", "C2-04"]
+          },
+          {
+            "id": "l4-text",
+            "label": "Text (실행 코드 · R-X)",
+            "sub": "컴파일된 ELF 기계어 명령어 · 읽기·실행 전용",
+            "element": "text_seg",
+            "tone": "slate",
+            "explanation": "사용자 공간 가장 낮은 주소 대역에 배치되는 실행 파일의 기계어 코드 영역입니다. 쓰기 권한을 뺀 읽기·실행 전용(r-xp) VMA로 매핑되어 실행 중 코드가 실수나 공격으로 덮어씌워지는 것을 막으며, PIE(Position Independent Executable) 빌드 시 ASLR에 의해 기준 주소가 무작위화됩니다.",
+            "location": "사용자 가상 공간 하단 (ELF .text 섹션 · r-xp)",
+            "contrast": "Text 세그먼트는 실행 가능하지만 쓰기가 금지되어 여러 프로세스가 동일한 물리 프레임을 안전하게 공유할 수 있습니다.",
+            "related": ["C2-04", "DYN-03", "C3-01"]
+          }
+        ]
+      },
+      {
+        "id": "col-pa",
+        "title": "실제 물리 RAM 프레임 · 권한·보호 특성",
+        "tone": "slate",
+        "slots": [
+          {
+            "id": "l4-phys-kern",
+            "label": "커널 직접 매핑 · U/S=0 보호",
+            "sub": "Ring 3 접근 시 #PF 차단 · 전체 RAM 선형 매핑",
+            "element": "kernel",
+            "tone": "red",
+            "explanation": "커널 공간의 페이지 테이블 엔트리(PTE)는 U/S(User/Supervisor) 비트가 0으로 설정되어 있어 사용자 모드(Ring 3) 코드가 주소를 읽거나 점프하는 순간 MMU가 즉시 페이지 폴트(#PF)를 일으키고 커널이 SIGSEGV로 차단합니다. 커널 내부에서는 물리 RAM 전체를 일정 오프셋으로 직접 매핑해 고속 접근합니다.",
+            "location": "Kernel Space 직접 매핑 · CPU U/S=0 및 KPTI 보호",
+            "contrast": "Meltdown 같은 하드웨어 투기 실행 취약점 방어를 위해 현대 Linux는 KPTI로 유저 모드 페이지 테이블에 최소한의 커널 진입 트램펄린만 남깁니다.",
+            "related": ["LAY-02", "C3-04", "DYN-08"]
+          },
+          {
+            "id": "l4-phys-stack",
+            "label": "스택 가드 페이지 · ulimit -s 8MB",
+            "sub": "오버플로 감지 가드 · NX 실행 금지 · RW-",
+            "element": "user_stack",
+            "tone": "green",
+            "explanation": "리눅스 기본 사용자 스택 한도는 보통 ulimit -s 기준 8MB이며, 스택이 아래로 자라다 한계를 넘거나 인접 영역을 침범하지 않도록 끝에 접근 권한이 없는 가드 페이지(Guard Page)를 둡니다. 또한 NX(No-Execute) 비트가 켜져 있어 스택 버퍼에 기계어를 심어 실행하는 공격을 차단합니다.",
+            "location": "물리 RAM 익명 프레임 · PTE RW + NX 비트 적용",
+            "contrast": "스택이 커지며 일반 미매핑 영역을 건드리면 커널이 자동으로 스택을 확장해 주지만, 가드 페이지나 ulimit -s 상한을 넘으면 즉시 SIGSEGV가 발생합니다.",
+            "related": ["LAY-02", "DYN-08", "AUX-01"]
+          },
+          {
+            "id": "l4-phys-mmap",
+            "label": "ASLR 난수화 · 공유 .so 프레임",
+            "sub": "libc 코드 R-X 공유 · 프로세스마다 시작 주소 무작위화",
+            "element": "aslr_rand",
+            "tone": "purple",
+            "explanation": "ASLR이 활성화되면 execve()와 mmap() 시점마다 스택, 힙, 공유 라이브러리(.so), PIE 실행 코드의 가상 시작 주소에 무작위 오프셋이 더해집니다. 그럼에도 libc.so 같은 공유 라이브러리의 읽기·실행 전용 코드 페이지는 물리 RAM에서 페이지 캐시 프레임을 단 한 벌만 유지해 모든 프로세스가 공유합니다.",
+            "location": "가상 주소 무작위 오프셋 ↔ 물리 RAM 공유 페이지 캐시",
+            "contrast": "가상 주소는 ASLR로 프로세스마다 모두 다르게 보이지만, 동일한 .so 코드 프레임은 물리 RAM에서 하나로 공유되어 메모리 낭비가 없습니다.",
+            "related": ["C2-04", "DYN-09", "C3-04"]
+          },
+          {
+            "id": "l4-phys-heap",
+            "label": "지연 할당 익명 프레임 (VMA)",
+            "sub": "첫 쓰기 시 Demand Paging · RW- / NX 비실행",
+            "element": "vma_region",
+            "tone": "amber",
+            "explanation": "프로세스가 malloc()이나 mmap()으로 힙·익명 영역을 늘리면 커널은 먼저 VMA 구조체만 등록하고 물리 RAM 프레임은 0바이트만 소비한 채 비워 둡니다. 실제 코드가 해당 주소를 처음 읽거나 쓸 때 페이지 폴트가 발생하며 비로소 0으로 초기화된 4KB 물리 프레임이 비연속 RAM에서 배정됩니다.",
+            "location": "커널 VMA 목록 ↔ 첫 접근 시 Buddy 4KB 프레임 할당",
+            "contrast": "실제 사용 전에는 VmSize(가상 크기)만 커지고 VmRSS(물리 점유량)는 늘어나지 않으므로, Linux는 메모리 오버커밋이 가능합니다.",
+            "related": ["C2-04", "DYN-09", "DYN-08"]
+          },
+          {
+            "id": "l4-phys-data",
+            "label": "RW 비실행 데이터 프레임",
+            "sub": "프로세스별 CoW 비공개 물리 프레임 · NX 보호",
+            "element": "phys_frame",
+            "tone": "blue",
+            "explanation": "전역 변수 영역(.data)은 읽기·쓰기 가능하지만 실행은 불가능한(rw-p, NX) 비공개 매핑으로 올라옵니다. fork() 직후에는 부모와 자식이 같은 물리 프레임을 읽기 전용으로 공유하다가, 한쪽이 전역 변수를 수정하는 순간 Copy-on-Write로 독자적인 물리 프레임을 복제받습니다.",
+            "location": "물리 RAM 4KB 프레임 · 비공개(Private) CoW 매핑",
+            "contrast": "Text 코드는 수정이 없어 영구 공유되지만, Data·BSS는 프로세스마다 값이 달라지므로 수정 시점부터 각자의 물리 프레임을 갖습니다.",
+            "related": ["DYN-09", "DYN-03", "C2-04"]
+          },
+          {
+            "id": "l4-phys-text",
+            "label": "공유 바이너리 페이지 캐시 (R-X)",
+            "sub": "다중 프로세스 동일 .text 프레임 공유 · 쓰기 금지",
+            "element": "page_cache",
+            "tone": "slate",
+            "explanation": "실행 파일의 Text 코드는 디스크에서 읽혀 커널의 OS 페이지 캐시 4KB 프레임에 올라온 뒤, 동일한 바이너리를 실행하는 모든 프로세스의 가상 주소 공간에 읽기·실행 전용(R-X)으로 매핑됩니다. 덕분에 같은 웹 서버 워커를 수십 개 띄워도 실행 코드 물리 메모리는 한 번만 차지합니다.",
+            "location": "커널 페이지 캐시 (4KB 물리 프레임) · 다중 프로세스 공유",
+            "contrast": "페이지 캐시에 적재된 파일 백업 코드 페이지는 수정되지 않으므로 메모리 부족 시에도 스왑 없이 즉시 회수했다가 디스크에서 재적재할 수 있습니다.",
+            "related": ["LAY-03", "C2-04", "DYN-08"]
+          }
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "id": "r-l4-prot",
+        "fromSlot": "l4-kernel",
+        "toSlot": "l4-phys-kern",
+        "label": "권한보호",
+        "kindCode": "F",
+        "text": "모든 프로세스 가상 주소 상단에 커널 영역이 매핑되어 있지만 PTE의 U/S=0 비트로 Ring 3 사용자 코드의 직접 접근을 하드웨어가 즉시 차단합니다.",
+        "related": ["LAY-02", "C3-04", "DYN-08"]
+      },
+      {
+        "id": "r-l4-aslr",
+        "fromSlot": "l4-mmap",
+        "toSlot": "l4-phys-mmap",
+        "label": "ASLR",
+        "kindCode": "O",
+        "text": "ASLR은 실행 시마다 공유 라이브러리와 mmap·스택·힙의 가상 주소를 무작위로 배치하면서도 물리 RAM의 읽기 전용 .so 코드는 여러 프로세스가 안전하게 공유합니다.",
+        "related": ["C2-04", "C3-04"]
+      },
+      {
+        "id": "r-l4-demand",
+        "fromSlot": "l4-heap",
+        "toSlot": "l4-phys-heap",
+        "label": "지연할당",
+        "kindCode": "D",
+        "text": "힙과 익명 mmap 구간은 가상 주소 VMA만 먼저 예약해 두고, 실제 코드가 처음 읽고 쓸 때 페이지 폴트를 통해 비연속 물리 RAM 프레임을 지연 할당합니다.",
+        "related": ["DYN-09", "DYN-08", "C2-04"]
+      },
+      {
+        "id": "r-l4-share",
+        "fromSlot": "l4-text",
+        "toSlot": "l4-phys-text",
+        "label": "공유매핑",
+        "kindCode": "A",
+        "text": "실행 파일의 R-X 코드 세그먼트는 쓰기가 금지되어 있으므로 커널 페이지 캐시의 동일한 물리 프레임을 여러 프로세스 페이지 테이블이 함께 참조해 메모리를 절약합니다.",
+        "related": ["LAY-03", "C2-04", "DYN-09"]
+      }
+    ]
+  },
+  {
+    "id": "AUX-07",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "graph",
+    "title": "연속 할당 · 세그먼테이션에서 페이징으로의 진화",
+    "scope": "메모리 배치 진화 · 단편화 (AUX)",
+    "summary": "Base+Bounds 단일 연속 할당에서 논리 구획을 나누는 세그먼테이션을 거쳐 4KB 고정 크기 페이징으로 진화한 이유를 외부 단편화 제거와 평균 2KB 내부 단편화 트레이드오프 관점에서 비교합니다.",
+    "chapter": "오늘날 모든 범용 운영체제가 4KB 등 고정 크기 페이지 단위로 메모리를 관리하는 이유는 단번에 정해진 것이 아니라, 초기 메모리 할당 방식이 겪던 심각한 단편화(Fragmentation)와 보호 한계를 해결하며 진화한 결과입니다.\n\n#### 동작과 관계\n\n왼쪽 **1세대 연속 할당**은 프로세스 전체 가상 공간을 물리 RAM의 단일 연속 덩어리에 올리고 CPU의 Base와 Bounds 레지스터 쌍 하나로 주소를 변환했습니다. 단순하고 빠르지만 힙과 스택 사이의 거대한 빈 공간까지 물리 메모리에 통째로 예약해야 하고, 크기가 다른 프로세스들이 들어오고 나가면서 `가용 공간 리스트(Free List)`에 작은 구멍이 흩어졌습니다.\n\n가운데 **2세대 세그먼테이션**은 이를 개선해 Code, Heap, Stack 같은 논리적 구획마다 별도 Base/Bounds 세그먼트 테이블을 두어 빈 공간 낭비를 없애고 코드 공유와 구획별 권한 보호를 도입했습니다. 하지만 세그먼트 크기가 가변적이라는 한계 때문에 결국 **외부 단편화**가 그대로 남았습니다. 이를 근본적으로 해결한 오른쪽 **3세대 4KB 고정 페이징**은 가상 공간과 물리 RAM을 모두 똑같은 4KB 조각으로 잘라 `MMU`가 아무 비어 있는 `물리 페이지 프레임`에나 이어 붙이므로 외부 단편화가 완전히 사라집니다.\n\n- **외부 단편화 vs 내부 단편화**: 가변 크기 할당은 블록 바깥에 못 쓰는 구멍이 남는 **외부 단편화**가 치명적이고, 고정 4KB 페이징은 외부 단편화를 없애는 대신 프로세스의 마지막 페이지 끝에 평균 절반(2KB)만 남는 소량의 **내부 단편화**만 허용합니다.\n- **현대의 결합**: 현대 x86-64는 세그먼테이션 기반 주소 계산을 사실상 평탄 모델(Flat Model)로 비활성화하고 4KB/2MB 페이징과 `VMA` 구간 개념으로 논리 보호와 단편화 제거를 동시에 달성합니다.\n\n#### 핵심 구분\n\n**외부 단편화(External Fragmentation)는 전체 빈 RAM을 다 합치면 충분한데도 연속된 큰 덩어리가 없어 할당이 실패하는 문제**이므로, 해결하려면 실행 중인 프로세스 메모리를 복사해 한쪽으로 몰아넣는 막대한 비용의 메모리 압축(Compaction)이 필요합니다.\n\n반면 **고정 4KB 페이징에서 남는 내부 단편화(Internal Fragmentation)는 할당 단위 4KB 내부에서 미사용으로 남는 소량 틈(세그먼트당 평균 2KB)**일 뿐이며, 어떤 빈 프레임이든 가치가 동일하므로 복잡한 압축 없이도 O(1)에 가까운 프레임 배정이 가능합니다.",
+    "docsKeywords": "OSTEP Free-Space Management, Segmentation, Paging, External Internal Fragmentation",
+    "refs": ["ostep", "kernel_mm", "kernel_docs"],
+    "related": ["C2-04", "LAY-04", "C3-04", "C3-05", "LAY-01"],
+    "faqs": [
+      [
+        "연속 할당에서 힙과 스택 사이의 빈 공간을 아끼려고 세그먼테이션을 썼는데 왜 결국 페이징으로 바뀌었나요?",
+        "세그먼테이션은 코드·힙·스택을 분리해 중간의 미사용 가상 공간은 절약했지만, 각 세그먼트 자체의 크기가 1MB, 17MB처럼 여전히 가변적입니다. 따라서 세그먼트가 생성·확장·종료될 때마다 물리 RAM에 서로 다른 크기의 빈 틈이 흩어지는 외부 단편화 문제는 여전히 남았기 때문입니다.",
+        "find",
+        "AUX-07|segmentation",
+        "세그먼테이션 보기"
+      ],
+      [
+        "페이징을 쓰면 외부 단편화가 정말 완전히 0이 되나요?",
+        "4KB 단일 페이지 할당 수준에서는 어떤 빈 물리 프레임이든 동일한 크기이므로 외부 단편화가 0입니다. 다만 커널 DMA나 Huge Pages(2MB)처럼 여러 연속 4KB 프레임이 한꺼번에 필요한 경우에는 다시 물리 연속 단편화 관리(Buddy Allocator·메모리 압축)가 중요해집니다.",
+        "find",
+        "AUX-07|paging_4k",
+        "4KB 페이징 보기"
+      ],
+      [
+        "4KB 페이징의 내부 단편화를 줄이기 위해 페이지 크기를 512바이트로 더 작게 만들면 좋지 않나요?",
+        "페이지 크기를 줄이면 마지막 페이지의 평균 내부 단편화(256B)는 줄어들지만, 같은 RAM을 표현하는 데 필요한 페이지 테이블 항목 수가 8배 늘어나 페이지 테이블 자체의 메모리 오버헤드와 TLB 미스가 폭증합니다. 그래서 x86-64는 4KB를 기본 균형점으로 택했습니다.",
+        "go",
+        "C3-04",
+        "4단계 페이지 테이블 보기"
+      ]
+    ],
+    "check": {
+      "q": "연속 할당과 세그먼테이션이 극복하지 못했던 '외부 단편화'를 고정 4KB 페이징이 근본적으로 제거할 수 있는 핵심 구조적 이유는 무엇인가요?",
+      "c": [
+        "프로세스의 가상 주소 크기를 항상 4KB 이하로 강제 제한하기 때문에",
+        "세그먼트가 커질 때마다 디스크 스왑 파티션으로 프로세스 전체를 내보냈다가 다시 모으기 때문에",
+        "모든 가상 페이지와 물리 프레임을 동일한 4KB 고정 크기로 분할해 비연속 빈 프레임에 자유롭게 매핑하기 때문에"
+      ],
+      "a": 2,
+      "why": "고정 크기 페이징에서는 모든 할당 단위가 동일한 4KB이므로 연속된 큰 물리 공간이 필요 없습니다. 흩어져 있는 임의의 빈 4KB 프레임들을 페이지 테이블로 연결하면 되므로 외부 단편화가 사라지고 세그먼트 끝의 소량 내부 단편화(평균 2KB)만 남습니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 2,
+      "colW": 316,
+      "rowH": 164,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-contig",
+        "label": "1세대: 연속 할당 (Base+Bounds)",
+        "nodes": ["contig_alloc", "free_list"],
+        "tone": "amber"
+      },
+      {
+        "id": "g-seg",
+        "label": "2세대: 세그먼테이션 · 외부 단편화",
+        "nodes": ["segmentation", "ext_frag"],
+        "tone": "purple"
+      },
+      {
+        "id": "g-paging",
+        "label": "3세대: 4KB 고정 페이징 · 내부 단편화 트레이드오프",
+        "nodes": ["paging_4k", "mmu", "phys_frame", "int_frag"],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      { "id": "contig_alloc", "col": 0, "row": 0, "tone": "amber" },
+      { "id": "free_list", "col": 0, "row": 1, "tone": "slate" },
+      { "id": "segmentation", "col": 1, "row": 0, "tone": "purple" },
+      { "id": "ext_frag", "col": 1, "row": 1, "tone": "red" },
+      { "id": "paging_4k", "col": 2, "row": 0, "tone": "green" },
+      { "id": "mmu", "col": 2, "row": 1, "tone": "blue" },
+      { "id": "phys_frame", "col": 3, "row": 0, "tone": "blue" },
+      { "id": "int_frag", "col": 3, "row": 1, "tone": "amber" }
+    ],
+    "edges": [
+      {
+        "source": "contig_alloc",
+        "target": "free_list",
+        "label": "First/Best Fit gaps",
+        "labelKo": "가변 빈 공간 추적",
+        "kind": "할당 관리",
+        "kindCode": "O",
+        "explanation": "단일 연속 할당에서는 서로 다른 크기의 프로세스가 적재·종료됨에 따라 남는 가변 크기 빈 메모리 구간들을 가용 공간 리스트로 찾아 분할·병합해야 합니다."
+      },
+      {
+        "source": "contig_alloc",
+        "target": "segmentation",
+        "label": "split Code/Heap/Stack",
+        "labelKo": "논리 구획 분리",
+        "kind": "아키텍처 진화",
+        "kindCode": "A",
+        "explanation": "프로세스 전체를 한 덩어리로 두면 힙과 스택 사이 빈 공간이 낭비되므로, 코드·데이터·힙·스택을 독립 세그먼트로 분리하는 세그먼테이션으로 발전했습니다."
+      },
+      {
+        "source": "free_list",
+        "target": "ext_frag",
+        "label": "variable holes scatter",
+        "labelKo": "가변 틈새 파편화",
+        "kind": "구조적 결함",
+        "kindCode": "F",
+        "explanation": "가용 공간 리스트에서 다양한 크기의 블록을 할당하고 반환하는 과정이 반복되면, 총 여유 용량은 남아도 연속된 큰 빈 공간이 없어 할당에 실패합니다."
+      },
+      {
+        "source": "segmentation",
+        "target": "ext_frag",
+        "label": "variable segment sizes",
+        "labelKo": "가변 크기라 단편화 잔존",
+        "kind": "한계 노출",
+        "kindCode": "F",
+        "explanation": "세그먼테이션은 논리 보호와 코드 공유를 해결했지만 세그먼트마다 물리 크기가 가변적이어서 가용 RAM이 잘게 쪼개지는 외부 단편화 문제는 여전히 남았습니다."
+      },
+      {
+        "source": "segmentation",
+        "target": "paging_4k",
+        "label": "fix unit to 4KB page",
+        "labelKo": "4KB 단위 전환",
+        "kind": "아키텍처 진화",
+        "kindCode": "A",
+        "explanation": "세그먼트 크기를 가변으로 두는 대신 모든 가상 공간과 물리 메모리를 균일한 4KB 고정 크기로 나누는 페이징으로 전환해 배치 제약을 없앴습니다."
+      },
+      {
+        "source": "ext_frag",
+        "target": "paging_4k",
+        "label": "eliminate external frag",
+        "labelKo": "비연속 배치로 해결",
+        "kind": "문제 해소",
+        "kindCode": "D",
+        "explanation": "4KB 고정 페이징은 큰 요청도 흩어진 여러 4KB 물리 프레임으로 나누어 매핑할 수 있으므로 연속 공간 부족으로 인한 외부 단편화를 원천 제거합니다."
+      },
+      {
+        "source": "paging_4k",
+        "target": "mmu",
+        "label": "page table lookup",
+        "labelKo": "테이블 변환·권한 부여",
+        "kind": "하드웨어 변환",
+        "kindCode": "A",
+        "explanation": "고정 크기 페이징에서는 프로세스당 수백~수천 개 이상 페이지 매핑이 필요하므로 CPU MMU와 다단계 페이지 테이블·TLB가 실시간 주소 변환을 수행합니다."
+      },
+      {
+        "source": "paging_4k",
+        "target": "phys_frame",
+        "label": "any free 4KB frame",
+        "labelKo": "빈 4KB 배정",
+        "kind": "물리 매핑",
+        "kindCode": "D",
+        "explanation": "모든 물리 페이지 프레임이 동일한 4KB 크기이므로 커널은 연속 여부를 따질 필요 없이 비어 있는 아무 4KB 프레임이나 즉시 페이지에 배정할 수 있습니다."
+      },
+      {
+        "source": "mmu",
+        "target": "phys_frame",
+        "label": "non-contiguous PFN map",
+        "labelKo": "비연속 프레임 연결",
+        "kind": "주소 사상",
+        "kindCode": "D",
+        "explanation": "가상 공간에서 연속된 페이지들이 물리 RAM에서는 흩어져 있더라도 MMU가 페이지 테이블을 통해 투명하게 올바른 물리 프레임 번호로 연결합니다."
+      },
+      {
+        "source": "phys_frame",
+        "target": "int_frag",
+        "label": "last page avg 2KB waste",
+        "labelKo": "평균 2KB 내부 단편화",
+        "kind": "트레이드오프",
+        "kindCode": "L",
+        "explanation": "고정 4KB 프레임 단위로만 할당하므로 세그먼트 마지막 페이지가 일부만 채워져도 나머지 평균 2KB 공간은 다른 용도로 쓸 수 없는 내부 단편화로 남습니다."
+      },
+      {
+        "source": "mmu",
+        "target": "int_frag",
+        "label": "page size trade-off",
+        "labelKo": "페이지 크기 균형",
+        "kind": "설계 비교",
+        "kindCode": "L",
+        "explanation": "페이지가 작을수록 내부 단편화는 줄지만 페이지 테이블과 TLB 부담이 커지고, 반대로 2MB Huge Page는 TLB에 유리하지만 내부 단편화가 커집니다."
+      }
+    ]
+  },
+  {
+    "id": "C3-04",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "graph",
+    "title": "MMU · TLB · x86-64 4단계 페이지 테이블 내부 구조",
+    "scope": "TLB · 다단계 페이지 테이블 (C3)",
+    "summary": "48비트 가상 주소 공간에서 왜 단일 배열 대신 4단계 기수 트리(PML4→PDPT→PD→PTE)를 쓰는지, TLB 캐시와 PCID가 문맥 전환 비용을 어떻게 줄이는지, PTE 권한 비트와 2MB/1GB Huge Pages가 TLB 미스를 어떻게 억제하는지 해부합니다.",
+    "chapter": "4KB 페이징에서 프로세스 하나가 48비트(256TB) 가상 주소 공간을 전부 선형 페이지 테이블 배열로 만든다면, 프로세스 하나당 테이블 크기만 `512GB`가 되어 물리 RAM을 켜자마자 고갈됩니다. 현대 64비트 아키텍처는 이 문제를 **다단계 희소 기수 트리(Radix Tree)**와 **TLB 캐시**의 결합으로 해결합니다.\n\n#### 동작과 관계\n\n상단 왼쪽 **하드웨어 주소 변환 엔진**에서 CPU가 가상 주소를 내면 `MMU`는 먼저 `TLB`를 조회합니다. TLB가 적중하면 1클럭 이내로 물리 주소와 권한을 얻습니다. 특히 최신 x86-64의 **PCID**(ARM64의 ASID) 태그를 켜면 프로세스 문맥 전환으로 `CR3 레지스터`가 바뀌더라도 TLB 전체를 비우지 않고 프로세스별 엔트리를 공존시킬 수 있습니다.\n\nTLB 미스가 나면 `하드웨어 페이지 워커`가 `CR3`에서 출발해 하단의 **4단계 페이지 테이블**을 순회합니다. 48비트 가상 주소는 9비트씩 네 등분(`47~39` `PML4/PGD` → `38~30` `PDPT/PUD` → `29~21` `PD/PMD` → `20~12` `PTE`)되어 각 4KB 테이블의 512개 항목 중 하나를 고르고, 마지막 12비트(`11~0`)가 4KB 프레임 내부 바이트 오프셋이 됩니다. 각 `PTE`에는 물리 프레임 번호(PFN) 외에 `Present(P)`, `R/W`, `U/S`, `NX`, `Accessed(A)`, `Dirty(D)` 비트가 들어 있습니다.\n\n- **4단계 트리의 메모리 절약**: 프로세스가 실제로 매핑한 `Text`·`Heap`·`Stack` 주소 대역에 대해서만 하위 테이블 페이지를 동적 생성하므로, 사용 중인 주소가 적다면 페이지 테이블 메모리도 수십 KB 수준으로 작습니다.\n- **Huge Pages (2MB / 1GB)**: `PD` 단계에서 `PS=1`을 켜면 하위 `PTE` 512개를 생략하고 **2MB 페이지**로, `PDPT` 단계에서 `PS=1`을 켜면 **1GB 페이지**로 바로 종결되어 페이지 워크 깊이와 TLB 미스가 획기적으로 줄어듭니다.\n\n#### 핵심 구분\n\n**TLB는 RAM의 데이터를 캐싱하는 L1/L2 데이터 캐시와 달리, '가상 페이지 번호(VPN) → 물리 프레임 번호(PFN) + 권한 비트' 변환 결과 자체를 캐싱합니다.** TLB가 없다면 4단계 페이지 테이블 환경에서는 명령어가 메모리에 1번 접근할 때마다 테이블 조회로 RAM을 4번 더 읽어야 하므로 실행 속도가 5배 이상 느려집니다.\n\n또한 페이지 테이블의 `Accessed`와 `Dirty` 비트는 커널 소프트웨어가 매번 기록하는 것이 아니라 CPU MMU 하드웨어가 읽기·쓰기 시 자동으로 세팅하며, 나중에 커널 `kswapd`가 페이지 교체 대상과 디스크 쓰기 필요 여부를 판단할 때 핵심 힌트로 읽습니다.",
+    "docsKeywords": "Intel SDM 4-Level Paging, man 5 proc, Huge Pages THP, PCID TLB",
+    "refs": ["ostep", "kernel_mm", "kernel_docs", "man_proc"],
+    "related": ["C2-04", "DYN-08", "LAY-04", "AUX-07", "C3-05", "DYN-04"],
+    "faqs": [
+      [
+        "4단계 페이지 테이블에서 TLB 미스가 발생하면 메모리에 총 몇 번 접근하나요?",
+        "4단계 순회 자체에만 PML4, PDPT, PD, PTE를 읽기 위해 최대 4번의 물리 메모리(또는 L1~L3 캐시) 접근이 필요하고, 마지막으로 실제 데이터 주소에 1번 더 접근하므로 총 5번 메모리 조회가 일어납니다. 따라서 대용량 워크로드에서는 TLB 적중률과 Huge Pages가 매우 중요합니다.",
+        "find",
+        "C3-04|page_walker",
+        "하드웨어 페이지 워커 보기"
+      ],
+      [
+        "프로세스 문맥 전환 시 CR3를 바꾸면 왜 TLB가 느려지고 PCID는 어떻게 돕나요?",
+        "예전 CPU에서는 CR3 레지스터에 새 프로세스의 PGD 주소를 쓰면 기존 프로세스의 가상→물리 매핑이 섞이지 않도록 TLB 전체를 플러시(무효화)했습니다. 반면 PCID(12비트 프로세스 컨텍스트 ID)가 지원되면 TLB 엔트리마다 PCID 태그가 붙어 프로세스가 바뀌어도 기존 캐시 엔트리를 버리지 않고 재사용할 수 있습니다.",
+        "find",
+        "C3-04|tlb_cache",
+        "TLB·PCID 보기"
+      ],
+      [
+        "Huge Pages(2MB/1GB)가 데이터베이스에서 유리한 반면 일반 소형 앱에 기본 강제하지 않는 이유는 무엇인가요?",
+        "Huge Pages는 TLB 엔트리 하나로 512배~26만 배 넓은 메모리를 커버하지만, 4KB만 쓰더라도 2MB가 통째로 점유되어 내부 단편화가 커지고 fork CoW 복사 시 2MB 전체를 복사해야 하며 스왑 아웃 단위로도 부적합하기 때문입니다.",
+        "find",
+        "C3-04|huge_pages",
+        "Huge Pages 보기"
+      ]
+    ],
+    "check": {
+      "q": "x86-64 아키텍처가 48비트 가상 주소 공간(256TB)을 매핑할 때 단일 선형 배열 대신 4단계 기수 트리(PML4→PDPT→PD→PTE)를 채택하는 가장 결정적인 이유는 무엇인가요?",
+      "c": [
+        "4단계 트리는 모든 가상 주소에 대해 TLB 조회를 아예 생략하고 CPU 레지스터만으로 변환하기 때문에",
+        "실제로 VMA가 매핑되어 사용되는 희소한 주소 대역에 대해서만 하위 페이지 테이블을 할당해 테이블 메모리 낭비를 극도로 줄이기 때문에",
+        "4단계 트리는 물리 프레임 크기를 4KB가 아닌 4GB로 고정해 내부 단편화를 없애기 때문에"
+      ],
+      "a": 1,
+      "why": "256TB 전체를 4KB 단위 단일 배열로 만들면 프로세스당 512GB의 테이블이 필요하지만, 4단계 희소 기수 트리는 빈 주소 대역의 중간 노드를 할당하지 않으므로 일반 프로세스 페이지 테이블이 수백 KB 수준으로 유지됩니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 3,
+      "colW": 316,
+      "rowH": 164,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-mmu-hw",
+        "label": "하드웨어 주소 변환 엔진 (CPU MMU · TLB)",
+        "nodes": ["mmu", "tlb_cache", "cr3_reg", "page_walker"],
+        "tone": "purple"
+      },
+      {
+        "id": "g-frame",
+        "label": "대용량 매핑 · 물리 RAM 프레임",
+        "nodes": ["huge_pages", "phys_frame"],
+        "tone": "green"
+      },
+      {
+        "id": "g-pt",
+        "label": "x86-64 4단계 페이지 테이블 (희소 기수 트리 · 48비트 색인)",
+        "nodes": ["pt_pml4", "pt_pdpt", "pt_pd", "pt_pte"],
+        "tone": "blue"
+      }
+    ],
+    "nodes": [
+      { "id": "mmu", "col": 0, "row": 0, "tone": "purple" },
+      { "id": "tlb_cache", "col": 1, "row": 0, "tone": "amber" },
+      { "id": "cr3_reg", "col": 0, "row": 1, "tone": "blue" },
+      { "id": "page_walker", "col": 1, "row": 1, "tone": "purple" },
+      { "id": "huge_pages", "col": 2, "row": 0, "tone": "amber" },
+      { "id": "phys_frame", "col": 3, "row": 0, "tone": "green" },
+      { "id": "pt_pml4", "col": 0, "row": 2, "tone": "blue" },
+      { "id": "pt_pdpt", "col": 1, "row": 2, "tone": "blue" },
+      { "id": "pt_pd", "col": 2, "row": 2, "tone": "blue" },
+      { "id": "pt_pte", "col": 3, "row": 2, "tone": "green" }
+    ],
+    "edges": [
+      {
+        "source": "mmu",
+        "target": "tlb_cache",
+        "label": "VPN + PCID lookup",
+        "labelKo": "TLB 1클럭 조회",
+        "kind": "고속 조회",
+        "kindCode": "A",
+        "explanation": "MMU는 가상 주소의 상위 페이지 번호(VPN)와 현재 프로세스 PCID 태그를 결합해 TLB 캐시에서 최근 변환된 물리 프레임 주소를 가장 먼저 조회합니다."
+      },
+      {
+        "source": "mmu",
+        "target": "cr3_reg",
+        "label": "read PGD phys base",
+        "labelKo": "루트 PGD 주소 참조",
+        "kind": "제어 레지스터",
+        "kindCode": "O",
+        "explanation": "CPU 코어가 현재 실행 중인 프로세스의 최상위 페이지 디렉터리(PML4) 물리 시작 주소를 CR3 제어 레지스터(문맥 전환 시 교체)에서 읽어 들입니다."
+      },
+      {
+        "source": "tlb_cache",
+        "target": "page_walker",
+        "label": "TLB miss -> PMH",
+        "labelKo": "미스 시 워커 기동",
+        "kind": "미스 폴백",
+        "kindCode": "F",
+        "explanation": "TLB에 해당 가상 페이지 매핑이 없으면 하드웨어 페이지 워커(PMH)가 기동하여 소프트웨어 인터럽트 없이 RAM의 4단계 페이지 테이블을 순회합니다."
+      },
+      {
+        "source": "page_walker",
+        "target": "tlb_cache",
+        "label": "refill PTE + PCID",
+        "labelKo": "탐색 후 TLB 채움",
+        "kind": "캐시 적재",
+        "kindCode": "D",
+        "explanation": "페이지 워커가 4단계 테이블 끝에서 유효한 PTE를 찾아내면, 다음 접근을 1클럭에 처리할 수 있도록 물리 프레임과 권한 비트를 TLB에 채웁니다."
+      },
+      {
+        "source": "cr3_reg",
+        "target": "page_walker",
+        "label": "walk start addr",
+        "labelKo": "순회 출발점 제공",
+        "kind": "주소 전달",
+        "kindCode": "D",
+        "explanation": "하드웨어 페이지 워커는 CR3 레지스터에 담긴 물리 주소를 출발점으로 삼아 48비트 가상 주소의 9비트 색인 조각을 차례대로 해석하기 시작합니다."
+      },
+      {
+        "source": "cr3_reg",
+        "target": "pt_pml4",
+        "label": "CR3 points to PML4",
+        "labelKo": "PML4 루트 지정",
+        "kind": "루트 포인터",
+        "kindCode": "O",
+        "explanation": "CR3 레지스터는 다른 프로세스로 문맥 전환될 때마다 해당 mm_struct의 4KB PML4(PGD) 물리 페이지 주소를 직접 가리키도록 갱신됩니다."
+      },
+      {
+        "source": "page_walker",
+        "target": "pt_pml4",
+        "label": "VA[47:39] index",
+        "labelKo": "1단계 색인(47~39)",
+        "kind": "테이블 탐색",
+        "kindCode": "A",
+        "explanation": "페이지 워커가 가상 주소 비트 47~39(9비트, 0~511)로 PML4 엔트리를 읽어 다음 단계인 PDPT 테이블의 물리 주소를 꺼내 옵니다."
+      },
+      {
+        "source": "pt_pml4",
+        "target": "pt_pdpt",
+        "label": "VA[38:30] -> PDPT",
+        "labelKo": "2단계(38~30)",
+        "kind": "테이블 연결",
+        "kindCode": "D",
+        "explanation": "PML4 엔트리가 유효하면 다음 단계인 PDPT(PUD)로 내려가 가상 주소 비트 38~30으로 512GB 대역 안의 1GB 단위 슬롯을 선택합니다."
+      },
+      {
+        "source": "pt_pdpt",
+        "target": "pt_pd",
+        "label": "VA[29:21] -> PD",
+        "labelKo": "3단계(29~21)",
+        "kind": "테이블 연결",
+        "kindCode": "D",
+        "explanation": "PDPT 엔트리에서 1GB Huge Page 비트가 꺼져 있으면 하위 PD(PMD) 테이블을 가리키며, 가상 주소 비트 29~21로 2MB 단위 슬롯을 찾습니다."
+      },
+      {
+        "source": "pt_pd",
+        "target": "pt_pte",
+        "label": "VA[20:12] -> PTE",
+        "labelKo": "4단계(20~12)",
+        "kind": "테이블 연결",
+        "kindCode": "D",
+        "explanation": "PD 엔트리가 4KB 일반 페이징을 가리키면 최하위 페이지 테이블로 내려가 비트 20~12로 4KB 페이지 하나에 대응하는 64비트 PTE를 읽습니다."
+      },
+      {
+        "source": "pt_pdpt",
+        "target": "huge_pages",
+        "label": "PS=1 -> 1GB Huge",
+        "labelKo": "1GB 종결(PS)",
+        "kind": "탐색 단축",
+        "kindCode": "A",
+        "explanation": "PDPT 엔트리의 PS(Page Size) 비트를 1로 켜면 아래 PD와 PTE 두 단계를 모두 생략하고 곧바로 1GB Huge Page 물리 영역으로 매핑이 끝납니다."
+      },
+      {
+        "source": "pt_pd",
+        "target": "huge_pages",
+        "label": "PS=1 -> 2MB Huge",
+        "labelKo": "2MB 대형 페이지 종결",
+        "kind": "탐색 단축",
+        "kindCode": "A",
+        "explanation": "PD 엔트리의 PS 비트를 1로 설정하면 최하위 PTE 테이블 할당과 4번째 메모리 조회를 건너뛰어 2MB 연속 영역을 단일 매핑으로 처리합니다."
+      },
+      {
+        "source": "tlb_cache",
+        "target": "huge_pages",
+        "label": "1 TLB slot = 2MB/1GB",
+        "labelKo": "TLB 범위 확대",
+        "kind": "성능 가속",
+        "kindCode": "O",
+        "explanation": "Huge Pages를 사용하면 TLB 엔트리 단 하나가 4KB 대신 2MB나 1GB를 커버하므로 대용량 메모리 워크로드에서 TLB 미스가 급감합니다."
+      },
+      {
+        "source": "huge_pages",
+        "target": "phys_frame",
+        "label": "contiguous 2MB/1GB",
+        "labelKo": "연속 대용량 프레임",
+        "kind": "물리 배치",
+        "kindCode": "S",
+        "explanation": "2MB 또는 1GB Huge Page는 정렬된 연속 물리 프레임 묶음에 매핑되어 대용량 메모리 접근 시 페이지 워크와 TLB 부하를 크게 낮춥니다."
+      },
+      {
+        "source": "pt_pte",
+        "target": "phys_frame",
+        "label": "PFN + P/RW/US/NX/A/D",
+        "labelKo": "4KB 프레임·권한 확정",
+        "kind": "최종 사상",
+        "kindCode": "S",
+        "explanation": "최종 PTE에서 4KB 물리 프레임 번호(PFN)와 Present·R/W·U/S·NX 권한을 확인하고 하드웨어가 Accessed·Dirty 비트를 갱신해 물리 주소에 도달합니다."
+      }
+    ]
+  },
+  {
+    "id": "DYN-08",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "sequence",
+    "title": "가상 주소 변환과 페이지 폴트(Minor / Major Fault) 처리 흐름",
+    "scope": "주소 변환 · #PF 분기 (8단계)",
+    "summary": "CPU의 가상 주소 접근에서 TLB 미스와 4단계 테이블 순회(Present=0)를 거쳐 #PF(14) 예외로 커널 핸들러가 VMA를 검증한 뒤, Minor Fault(페이지 캐시·Zero 프레임) 또는 Major Fault(스왑·디스크 I/O)를 복구하고 iretq로 명령어를 재실행하는 8단계 흐름을 추적합니다.",
+    "chapter": "응용 프로그램이 포인터로 가상 주소를 읽거나 쓸 때, 그 페이지가 아직 물리 RAM에 올라와 있지 않더라도 프로그램은 실패하지 않고 멈췄다가 이어서 실행됩니다. 이 마법을 구현하는 것이 CPU 하드웨어의 **페이지 폴트(`#PF`) 예외**와 커널의 복구 핸들러입니다.\n\n#### 동작과 관계\n\n1단계에서 **CPU 실행 코어**가 가상 주소 접근 명령(`mov rax, [va]`)을 실행할 때 `MMU · TLB`에서 먼저 미스가 나면, 2단계에서 하드웨어 Page Walker가 RAM의 **페이지 테이블** 4단계를 순회해 최하위 `PTE`의 `Present=0`(또는 쓰기 보호) 상태를 발견합니다. 3단계에서 MMU는 즉시 CPU에 **페이지 폴트 예외(`#PF`, 인터럽트 벡터 14)**를 일으키고 문제의 가상 주소를 `CR2` 레지스터에 저장한 채 커널 Page Fault 핸들러(`do_page_fault`)로 진입합니다.\n\n4단계에서 커널 핸들러는 현재 프로세스의 `mm_struct`가 가진 VMA(Maple Tree)를 검색해 `CR2` 주소가 유효한 영역인지와 읽기·쓰기 권한을 확인합니다. 만약 매핑되지 않은 널 포인터나 쓰기 금지 코드 영역이라면 즉시 **`SIGSEGV(Segmentation Fault)`**를 보내 프로세스를 종료합니다. 유효한 요청이면 두 갈래로 분기합니다. 5단계 **Minor Fault**는 디스크 읽기 없이 커널 페이지 캐시 적중이나 익명 Zero Frame 할당, CoW 복제로 즉시 프레임을 얻습니다. 반면 6단계 **Major Fault**는 데이터가 RAM에 없어 디스크 파일이나 스왑 영역에서 4KB I/O를 완료할 때까지 프로세스가 대기(`Blocked`)한 뒤 프레임을 채웁니다. 이후 7단계에서 `PTE`의 `Present=1`과 PFN을 갱신하고, 8단계에서 `iretq`로 복귀하면 CPU가 **아까 실패했던 바로 그 명령어를 투명하게 재실행**해 정상 통과합니다.\n\n- **명령어 재실행의 투명성**: 시스템 콜은 다음 명령어로 복귀하지만, `#PF` 예외는 실패한 명령어 자체를 다시 실행하도록 사용자 `RIP`를 그대로 보존해 둡니다.\n- **관측 명령**: `ps -o min_flt,maj_flt,cmd` 또는 `/proc/<pid>/stat`에서 프로세스별 Minor Fault와 Major Fault 횟수를 실시간으로 구분해 확인할 수 있습니다.\n\n#### 핵심 구분\n\n**Page Fault(페이지 폴트)라는 이름과 달리 Minor Fault는 버그나 오류가 아니라 가상 메모리의 정상적인 지연 할당 메커니즘입니다.** 프로세스가 처음 힙을 쓰거나 공유 라이브러리 코드가 이미 페이지 캐시에 올라와 있을 때 발생하는 Minor Fault는 디스크 I/O가 전혀 없어 수 마이크로초 만에 끝납니다.\n\n반면 **Major Page Fault는 느린 스토리지 I/O(스왑 인 또는 디스크 파일 첫 읽기)를 반드시 수반하므로 수 밀리초 이상 지연**을 유발합니다. 따라서 서버 응답 지연이 튈 때는 Minor Fault 총수보다 Major Fault(`majflt/s`)와 스왑 `si/so` 급증 여부를 먼저 확인해야 합니다.",
+    "docsKeywords": "man 2 mmap, man 1 ps, man 8 vmstat, Linux handle_mm_fault #PF CR2",
+    "refs": ["ostep", "kernel_mm", "man_ps", "man_vmstat", "man_proc"],
+    "related": ["C3-04", "C2-04", "DYN-09", "LAY-04", "AUX-08", "DYN-01"],
+    "faqs": [
+      [
+        "정상 실행 중인 프로세스에서도 Minor Page Fault가 수만 번씩 찍히는데 정상인가요?",
+        "네, 정상입니다. 프로세스 시작 시 공유 라이브러리(.so) 연결, 익명 힙 첫 쓰기(Demand Paging), fork 이후 CoW 복사가 모두 Minor Fault로 처리됩니다. 디스크 I/O 없이 RAM에서 즉시 복구되므로 성능에 큰 부담을 주지 않습니다.",
+        "find",
+        "DYN-08|page_fault_handler",
+        "커널 Page Fault 핸들러 보기"
+      ],
+      [
+        "잘못된 포인터를 역참조했을 때 왜 바로 크래시하지 않고 MMU가 페이지 폴트를 먼저 내나요?",
+        "MMU 하드웨어는 PTE의 Present=0만 볼 뿐, 그 주소가 나중에 지연 할당될 합법적인 VMA인지 진짜 불법 포인터(NULL 등)인지 알지 못합니다. 따라서 일단 #PF 예외로 커널 핸들러에 넘기면, 커널이 mm_struct의 VMA 목록과 대조해 유효하지 않을 때 SIGSEGV를 보냅니다.",
+        "find",
+        "DYN-08|pt_pte",
+        "페이지 테이블 보기"
+      ],
+      [
+        "Major Page Fault와 Minor Page Fault를 Linux 명령어로 어떻게 구분해 측정하나요?",
+        "ps -eo pid,min_flt,maj_flt,comm 명령이나 pidstat -r 1을 사용하면 프로세스별 Minor Fault와 Major Fault 발생 횟수를 실시간으로 비교할 수 있습니다.",
+        "go",
+        "AUX-08",
+        "페이지 교체·스래싱 보기"
+      ]
+    ],
+    "check": {
+      "q": "CPU가 가상 주소에 접근하다 PTE의 Present=0으로 #PF(14) 페이지 폴트가 발생했을 때, Minor Fault와 Major Fault를 가르는 가장 결정적인 차이는 무엇인가요?",
+      "c": [
+        "Minor Fault는 디스크 I/O 없이 페이지 캐시 적중이나 새 Zero 프레임 할당으로 즉시 복구되지만, Major Fault는 디스크 파일 또는 스왑에서 블록 I/O로 읽어 와야 한다",
+        "Minor Fault는 사용자 공간 Ring 3에서 처리되고, Major Fault만 Ring 0 커널 핸들러로 진입한다",
+        "Minor Fault는 항상 SIGSEGV로 프로세스를 종료하고, Major Fault만 iretq로 명령어를 재실행한다"
+      ],
+      "a": 0,
+      "why": "두 폴트 모두 #PF(14)로 커널 Page Fault 핸들러에 진입하지만, Minor Fault는 스토리지 I/O 없이 RAM에서 바로 매핑을 연결해 끝나는 반면 Major Fault는 디스크나 스왑에서 4KB 데이터를 읽어 와야 해결됩니다."
+    },
+    "participants": [
+      { "id": "cpu_core", "label": "CPU 실행 코어", "element": "cpu", "tone": "green" },
+      { "id": "mmu_tlb", "label": "MMU · TLB", "element": "tlb_cache", "tone": "purple" },
+      { "id": "page_table", "label": "페이지 테이블(RAM)", "element": "pt_pte", "tone": "blue" },
+      {
+        "id": "pf_handler",
+        "label": "커널 Page Fault 핸들러",
+        "element": "page_fault_handler",
+        "tone": "red",
+        "explanation": "#PF(14) 트랩으로 진입해 CR2 오류 주소와 mm_struct VMA를 대조하고, 유효하지 않으면 SIGSEGV를 보내며 유효하면 Minor/Major 경로로 프레임을 복구해 PTE를 채우는 커널 핸들러입니다."
+      },
+      { "id": "disk_pcache", "label": "디스크 · 페이지 캐시", "element": "page_cache", "tone": "amber" }
+    ],
+    "steps": [
+      {
+        "from": 0,
+        "to": 1,
+        "label": "mov rax, [va] -> TLB miss",
+        "labelKo": "가상 주소 접근·TLB 미스",
+        "kind": "메모리 접근",
+        "kindCode": "A",
+        "state": "User Mode (Ring 3) · 가상 주소 접근 시 TLB 캐시 미스 발생",
+        "explanation": "CPU 실행 코어가 메모리 읽기 또는 쓰기 명령을 수행하기 위해 MMU에 가상 주소를 전달하지만 TLB 캐시에 해당 페이지 매핑이 없어 하드웨어 탐색으로 넘어갑니다."
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "label": "4-level walk -> Present=0",
+        "labelKo": "4단계 순회·Present=0",
+        "kind": "테이블 조회",
+        "kindCode": "D",
+        "state": "Hardware Walk · PML4→PDPT→PD→PTE 순회 중 미매핑(Present=0) 발견",
+        "explanation": "MMU 하드웨어 페이지 워커가 CR3에서 출발해 4단계 페이지 테이블을 순회했으나 최종 PTE의 Present 비트가 0이거나 쓰기 권한이 맞지 않음을 확인합니다."
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "label": "#PF(vec 14), CR2 = fault_va",
+        "labelKo": "#PF 예외·CR2 저장",
+        "kind": "하드웨어 트랩",
+        "kindCode": "F",
+        "state": "Kernel Entry (Ring 0) · IDT 14번 #PF 진입 및 CR2에 오류 주소 기록",
+        "explanation": "CPU가 현재 명령어 주소(RIP)를 보존한 채 IDT 14번 페이지 폴트 예외를 발생시켜 CR2 레지스터에 문제의 가상 주소를 저장하고 커널 핸들러로 진입합니다."
+      },
+      {
+        "from": 3,
+        "to": 3,
+        "label": "find_vma(mm, cr2) | SIGSEGV",
+        "labelKo": "VMA 검사·불법 시 SIGSEGV",
+        "kind": "권한 검증",
+        "kindCode": "O",
+        "state": "Kernel Mode · mm_struct/VMA(Maple Tree) 범위·권한 검사 (불법 시 SIGSEGV)",
+        "explanation": "커널 do_page_fault가 CR2 주소를 mm_struct의 VMA 트리와 대조해 유효한 매핑과 접근 권한인지 검증하며, 범위 밖이거나 쓰기 금지면 즉시 SIGSEGV를 전송합니다."
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "label": "Minor: Zero / PageCache hit",
+        "labelKo": "Minor: 캐시·Zero 프레임",
+        "kind": "Minor Fault",
+        "kindCode": "D",
+        "state": "Minor Fault 경로 · 디스크 I/O 없이 페이지 캐시 연결 또는 0 페이지 할당",
+        "explanation": "익명 메모리 첫 접근이거나 파일이 이미 OS 페이지 캐시에 올라와 있다면, 디스크 I/O를 전혀 기다리지 않고 즉시 빈 Zero 프레임이나 캐시 프레임을 배정합니다."
+      },
+      {
+        "from": 4,
+        "to": 3,
+        "label": "Major: swap/disk I/O load",
+        "labelKo": "Major: 스왑·디스크 읽기",
+        "kind": "Major Fault",
+        "kindCode": "S",
+        "state": "Major Fault 경로 · 스토리지 I/O 완료 대기(Blocked) 후 4KB 프레임 적재",
+        "explanation": "필요한 페이지가 RAM에 없으면 커널이 프로세스를 대기 상태로 전환해 디스크 파일이나 스왑 공간에서 4KB 데이터를 읽어 온 뒤 프레임을 채워 복귀합니다."
+      },
+      {
+        "from": 3,
+        "to": 2,
+        "label": "set_pte(Present=1, PFN) + TLB",
+        "labelKo": "PTE 갱신·TLB 채움",
+        "kind": "매핑 확정",
+        "kindCode": "A",
+        "state": "Kernel Mode · PTE Present=1, PFN, R/W 권한 갱신 및 변환 경로 준비",
+        "explanation": "확보된 물리 프레임 번호(PFN)와 VMA에 맞는 접근 권한 비트를 페이지 테이블 엔트리(PTE)에 기록해 Present=1로 세팅하고 TLB에 채워 넣을 준비를 마칩니다."
+      },
+      {
+        "from": 3,
+        "to": 0,
+        "label": "iretq -> retry faulting insn",
+        "labelKo": "iretq 복귀·명령 재실행",
+        "kind": "실행 재개",
+        "kindCode": "A",
+        "state": "User Mode (Ring 3) · 실패했던 명령어를 투명하게 재실행 (TLB/PTE 적중)",
+        "explanation": "커널이 iretq 명령으로 예외 직전 사용자 문맥을 복원하면 CPU가 실패했던 바로 그 메모리 접근 명령을 다시 실행하고, 이번에는 PTE와 TLB에 적중해 정상 통과합니다."
+      }
+    ]
+  },
+  {
+    "id": "DYN-09",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "sequence",
+    "title": "Copy-on-Write(CoW)와 mmap() 지연 할당(Demand Paging) 흐름",
+    "scope": "지연 할당 · CoW 복제 (8단계)",
+    "summary": "mmap() 호출 시 커널이 VMA만 예약해 물리 RAM을 0바이트 소비하다가 첫 접근 시 4KB 프레임을 붙이는 Demand Paging 4단계와, fork() 후 부모·자식이 읽기 전용(R/O)으로 프레임을 공유하다 자식 쓰기 시점에 새 프레임을 복제하는 Copy-on-Write 4단계 흐름을 통합 추적합니다.",
+    "chapter": "현대 운영체제가 메모리 효율과 프로세스 생성 속도를 동시에 확보하는 두 가지 핵심 지연 기법이 **Demand Paging(요구 페이징)**과 **Copy-on-Write(CoW)**입니다. 두 기법 모두 '당장 꼭 필요할 때까지 실제 물리 RAM 할당과 복사를 미루고, 페이지 폴트로 시점을 포착한다'는 동일한 원리 위에서 동작합니다.\n\n#### 동작과 관계\n\n전반부 1~4단계는 **`mmap()` 지연 할당(Demand Paging)**입니다. 프로세스 A가 1GB 익명 메모리를 `mmap()`으로 요청하면 커널은 `mm_struct` 안에 1GB짜리 `VMA`만 추가하고 실제 물리 RAM은 단 1바이트도 배정하지 않습니다. 프로세스 A가 그중 첫 4KB 주소에 처음 접근하는 2단계에서 `PTE Present=0` 폴트가 발생하고, 커널이 3단계에서 딱 필요한 4KB 물리 프레임 1개만 할당해 4단계에서 `Present=1 · R/W`로 연결해 줍니다.\n\n후반부 5~8단계는 **`fork()` 이후 Copy-on-Write(CoW)**입니다. 5단계에서 프로세스 A가 `fork()`로 프로세스 B를 만들면 커널은 물리 프레임을 복사하지 않고, 양쪽의 `PTE`를 모두 **읽기 전용(`R/O`)**으로 내려 같은 물리 프레임을 공유시킵니다. 읽기는 그대로 통과하지만, 6단계에서 자식 B가 공유 페이지에 쓰기를 시도하는 순간 쓰기 보호 페이지 폴트(`#PF`)가 발생합니다. 7단계에서 커널은 새 4KB 물리 프레임을 할당해 기존 4KB 내용을 복제하고, 8단계에서 자식 B의 PTE를 새 PFN과 `R/W` 권한으로 전환해 독립 쓰기를 완료합니다.\n\n- **0B 예약과 오버커밋**: Demand Paging 덕분에 프로세스들이 실제 사용하는 양보다 훨씬 큰 가상 메모리를 선언해도 제한된 물리 RAM 위에서 효율적으로 동작합니다.\n- **빠른 fork + exec**: `bash`나 Redis BGSAVE처럼 메모리가 큰 프로세스가 `fork()`를 호출해도 페이지 테이블만 복사하므로 수 밀리초 이내에 자식 프로세스가 시작됩니다.\n\n#### 핵심 구분\n\n**Demand Paging의 페이지 폴트와 Copy-on-Write의 페이지 폴트는 같은 `#PF(14)` 예외지만 PTE 상태가 다릅니다.** Demand Paging에서는 PTE의 `Present` 비트가 `0`이어서 '아직 물리 프레임이 없음'을 의미하는 폴트가 발생합니다.\n\n반면 Copy-on-Write에서는 물리 프레임이 이미 매핑되어 있어 `Present=1`이지만, 커널이 소프트웨어 CoW 표시와 함께 하드웨어 `R/W` 비트를 `0(R/O)`으로 내려 두었기 때문에 '쓰기 권한 위반' 폴트가 발생하며, 이때 `VMA`는 여전히 쓰기 가능(`VM_WRITE`)으로 되어 있어 커널이 에러 대신 CoW 복제로 분기합니다.",
+    "docsKeywords": "man 2 mmap, man 2 fork, Demand Paging, Copy-on-Write do_wp_page",
+    "refs": ["ostep", "kernel_mm", "man_mmap", "man_fork"],
+    "related": ["C2-04", "LAY-04", "DYN-08", "DYN-03", "C3-04", "C3-05"],
+    "faqs": [
+      [
+        "Demand Paging을 쓰면 프로세스가 calloc(1GB)를 호출해도 1GB를 다 0으로 채우는 데 시간이 안 걸리나요?",
+        "네, 커널이 1GB VMA만 만들고 실제 접근 전까지는 공통 읽기 전용 Zero Page(또는 첫 쓰기 시점에 4KB씩 0으로 초기화한 프레임)만 연결하므로 초기 호출 시간은 수 마이크로초에 불과합니다.",
+        "find",
+        "DYN-09|vma_region",
+        "OS 커널 VMA 보기"
+      ],
+      [
+        "fork() 후 부모나 자식 중 마지막 남은 한쪽이 쓸 때도 무조건 새 프레임을 복사하나요?",
+        "아닙니다. 커널은 물리 페이지 프레임(struct page)의 참조 카운트(_mapcount)를 추적합니다. 이미 다른 쪽이 빠져나가거나 새 프레임을 받아 참조 카운트가 1만 남았다면 복사 없이 기존 프레임의 PTE를 그대로 R/W로 바꿔 재사용합니다.",
+        "find",
+        "DYN-09|phys_frame",
+        "물리 RAM 프레임 보기"
+      ],
+      [
+        "Redis가 BGSAVE 스냅샷을 찍을 때 CoW 때문에 메모리가 급증할 수 있다는 말은 무슨 뜻인가요?",
+        "Redis가 RDB 저장을 위해 fork()를 호출한 직후에는 부모와 자식이 메모리를 100% CoW 공유합니다. 하지만 스냅샷이 끝날 때까지 부모 프로세스가 요청을 받아 기존 페이지를 계속 수정하면 매번 4KB CoW 복제가 일어나 최악의 경우 RAM 사용량이 2배 가까이 치솟을 수 있습니다.",
+        "go",
+        "DYN-03",
+        "fork·CoW·exec 흐름 보기"
+      ]
+    ],
+    "check": {
+      "q": "fork() 직후 부모와 자식 프로세스가 동일한 물리 프레임을 공유하다가 자식이 변수 하나를 수정할 때, 커널 Page Fault 핸들러가 이를 불법 메모리 침범(SIGSEGV)이 아닌 Copy-on-Write 복제 대상으로 판별하는 근거는 무엇인가요?",
+      "c": [
+        "자식 프로세스의 CR3 레지스터가 부모의 페이지 테이블을 쓰지 않고 항상 0을 가리키고 있기 때문에",
+        "Demand Paging과 동일하게 PTE의 Present 비트가 0으로 설정되어 있기 때문에",
+        "하드웨어 PTE가 R/O로 내려가 있어도, 해당 구간의 VMA(vm_area_struct) 권한에는 쓰기 허용(VM_WRITE)이 기록되어 있기 때문에"
+      ],
+      "a": 2,
+      "why": "CoW 상태에서는 하드웨어 쓰기 폴트를 유도하려고 PTE의 R/W 비트만 0(R/O)으로 내렸을 뿐, 논리적 접근 정책을 담은 VMA에는 여전히 쓰기 가능(VM_WRITE)이 유지됩니다. 커널은 이를 확인해 SIGSEGV 대신 새 프레임을 복제한 뒤 R/W로 복원합니다."
+    },
+    "participants": [
+      { "id": "proc_a", "label": "프로세스 A (부모)", "element": "process", "tone": "green" },
+      { "id": "kernel_vma", "label": "OS 커널 VMA", "element": "vma_region", "tone": "blue" },
+      { "id": "pte", "label": "페이지 테이블 (PTE)", "element": "pt_pte", "tone": "purple" },
+      { "id": "phys_ram", "label": "물리 RAM 프레임", "element": "phys_frame", "tone": "amber" },
+      {
+        "id": "proc_b",
+        "label": "프로세스 B (자식)",
+        "element": "pcb",
+        "tone": "slate",
+        "explanation": "fork() 직후 부모 A의 물리 프레임을 읽기 전용으로 CoW 공유했다가, 자신이 직접 값을 수정하는 순간 쓰기 폴트를 거쳐 독자적인 복사본 프레임을 할당받는 자식 프로세스입니다."
+      }
+    ],
+    "steps": [
+      {
+        "from": 0,
+        "to": 1,
+        "label": "mmap(1GB, PROT_RW, ANON)",
+        "labelKo": "mmap() VMA만 예약",
+        "kind": "지연 예약",
+        "kindCode": "A",
+        "state": "Demand Paging 1 · 1GB VMA 등록 완료 (물리 RAM 소비 = 0B)",
+        "explanation": "프로세스 A가 1GB 익명 메모리를 mmap()으로 요청하면 커널은 mm_struct에 VMA 구간만 기록하고 실제 물리 RAM 프레임은 단 1바이트도 할당하지 않습니다."
+      },
+      {
+        "from": 0,
+        "to": 2,
+        "label": "first touch -> PTE Present=0",
+        "labelKo": "첫 접근 시 폴트 발생",
+        "kind": "Demand 폴트",
+        "kindCode": "F",
+        "state": "Demand Paging 2 · 아직 프레임이 없어 PTE Present=0 페이지 폴트",
+        "explanation": "프로세스 A가 예약된 가상 주소의 첫 4KB에 처음 읽기나 쓰기를 시도하면 PTE의 Present 비트가 0이므로 하드웨어 #PF 페이지 폴트가 발생합니다."
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "label": "alloc 1 zeroed 4KB frame",
+        "labelKo": "4KB 프레임 최초 할당",
+        "kind": "프레임 배정",
+        "kindCode": "D",
+        "state": "Demand Paging 3 · VMA 검증 후 0으로 초기화된 4KB 물리 프레임 1개 배정",
+        "explanation": "커널 핸들러가 VMA 범위를 검증한 뒤 Buddy 할당기에서 4KB 물리 프레임 딱 한 개만 꺼내 0으로 채워 프로세스 A의 접근에 응답합니다."
+      },
+      {
+        "from": 2,
+        "to": 0,
+        "label": "PTE Present=1, R/W -> resume",
+        "labelKo": "PTE R/W 연결·재개",
+        "kind": "매핑 완료",
+        "kindCode": "A",
+        "state": "Demand Paging 4 · 4KB 1개만 RAM 점유 (나머지 1GB-4KB는 여전히 미할당)",
+        "explanation": "해당 4KB 페이지의 PTE가 Present=1 및 R/W로 설정되어 프로세스 A가 정상 실행을 이어 가며, 접근하지 않은 나머지 주소는 계속 0B로 유지됩니다."
+      },
+      {
+        "from": 0,
+        "to": 4,
+        "label": "fork() -> share PTE as R/O",
+        "labelKo": "fork() R/O 프레임 공유",
+        "kind": "CoW 초기화",
+        "kindCode": "O",
+        "state": "CoW 1 · 부모 A와 자식 B의 PTE를 R/O로 내려 동일 물리 프레임 공유",
+        "explanation": "프로세스 A가 fork()로 자식 B를 생성할 때 커널은 물리 프레임을 복사하는 대신 양쪽 PTE의 쓰기 권한을 끄고(R/O) 같은 물리 프레임을 가리키게 합니다."
+      },
+      {
+        "from": 4,
+        "to": 2,
+        "label": "child write -> R/O write #PF",
+        "labelKo": "자식 쓰기 시 쓰기 폴트",
+        "kind": "CoW 트랩",
+        "kindCode": "F",
+        "state": "CoW 2 · R/O 페이지에 쓰기 시도로 하드웨어 쓰기 보호 폴트(#PF) 발생",
+        "explanation": "자식 B가 공유 중인 페이지에 값을 쓰려 하면 PTE가 읽기 전용(R/O)이므로 MMU가 즉시 쓰기 보호 페이지 폴트 예외를 일으켜 커널에 제어를 넘깁니다."
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "label": "alloc new frame + copy 4KB",
+        "labelKo": "새 프레임 할당·4KB 복사",
+        "kind": "CoW 복제",
+        "kindCode": "S",
+        "state": "CoW 3 · VMA VM_WRITE 확인 후 새 4KB 물리 프레임에 원본 내용 복제",
+        "explanation": "커널이 VMA는 쓰기 가능(VM_WRITE)임을 확인하고 새 4KB 물리 프레임을 할당한 뒤 기존 공유 프레임의 4KB 내용을 그대로 복사해 줍니다."
+      },
+      {
+        "from": 2,
+        "to": 4,
+        "label": "child PTE -> new PFN + R/W",
+        "labelKo": "R/W 전환·자식 쓰기 완료",
+        "kind": "격리 완료",
+        "kindCode": "A",
+        "state": "CoW 4 · 자식 B는 새 프레임 R/W, 부모 A 프레임은 오염 없이 보존",
+        "explanation": "자식 B의 PTE를 새로 복제된 프레임 번호와 R/W 권한으로 갱신해 쓰기를 재실행하므로 부모와 자식의 메모리 격리가 완벽히 유지됩니다."
+      }
+    ]
+  },
+  {
+    "id": "AUX-08",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "graph",
+    "title": "페이지 교체 정책과 스래싱 (LRU · Clock · Working Set)",
+    "scope": "교체 알고리즘 · 스래싱 (AUX)",
+    "summary": "이론 최적(OPT)과 Belady 이상을 겪는 FIFO를 넘어 Accessed 비트 기반 Clock, Linux 이중 Active/Inactive LRU(+ MGLRU)로 발전한 페이지 교체 정책과, Working Set이 물리 RAM을 넘을 때 발생하는 스래싱(Thrashing)을 정리합니다.",
+    "chapter": "물리 RAM이 가득 찼을 때 새 페이지를 올리려면 기존 페이지 중 하나를 골라 내쫓아야 합니다. 어떤 페이지를 희생양으로 고르느냐에 따라 Major Page Fault 횟수와 시스템 응답 시간이 수십 배까지 달라집니다.\n\n#### 동작과 관계\n\n왼쪽 **고전 페이지 교체 정책** 영역은 이론에서 실전 근사 알고리즘으로 이어지는 발전을 보여 줍니다. **OPT(최적 교체)**는 앞으로 가장 늦게 쓰일 페이지를 내보내 최소 폴트를 달성하지만 미래를 알 수 없어 기준선으로만 쓰입니다. **FIFO**는 가장 먼저 들어온 페이지를 내보내 구현이 쉽지만, 자주 쓰이는 페이지도 쫓아내어 프레임을 늘렸는데도 폴트가 오히려 늘어나는 **Belady의 이상(Anomaly)**을 겪습니다. **LRU**는 시간 지역성을 이용해 가장 오래 안 쓴 페이지를 고르지만 매 접근마다 리스트를 갱신할 수 없으므로, 실전 OS는 PTE의 `Accessed` 비트를 원형으로 훑으며 한 번 더 기회를 주는 **Clock(Second-Chance)**으로 근사합니다.\n\n가운데 **Linux 실전 회수** 영역의 **Active / Inactive LRU**는 한 발 더 나아가 두 개의 리스트를 운영합니다. 백업 파일 한 번만 순차 읽기(1회 참조)한 페이지가 기존 핫 캐시를 밀어내지 않도록 처음 들어온 페이지는 `Inactive`에 두고, 재참조가 확인된 페이지만 `Active`로 승격시킵니다(최신 커널에서는 다세대 **MGLRU**로 확장). 오른쪽 **작업 집합과 스래싱** 영역은 프로세스가 원활히 도는 데 필요한 활성 페이지 묶음(`Working Set`)의 합이 물리 RAM을 넘을 때 스왑 I/O가 폭주하며 CPU 효율이 추락하는 **스래싱(Thrashing)** 악순환을 보여 줍니다.\n\n- **MGLRU(Multi-Gen LRU)**: Linux 6.1부터 도입된 다세대 LRU는 Active/Inactive 2세대 대신 여러 세대(Generation)로 노화를 추적해 메모리 압박 시 스래싱을 더 잘 방어합니다.\n- **스래싱 관측 지표**: `vmstat`에서 스왑 인/아웃(`si`, `so`)이 계속 0보다 크고 디스크 `%util`은 높은데 CPU `%us`는 급락하며 Major Fault가 치솟으면 스래싱 신호입니다.\n\n#### 핵심 구분\n\n**메모리가 부족하다고 해서 단순히 페이지 교체 알고리즘만 바꾼다고 스래싱이 해결되지는 않습니다.** 어떠한 교체 알고리즘(심지어 이론 최적 OPT)을 쓰더라도 실행 중인 모든 프로세스의 **Working Set 합이 실제 물리 RAM 용량보다 크면** 내보낸 페이지를 바로 다음 순간 다시 읽어 들여야 하므로 스래싱이 불가피합니다.\n\n따라서 스래싱을 멈추려면 교체 정책 튜닝이 아니라 동시 실행 프로세스 수(Admission Control)나 캐시 상한(`cgroup memory.max`)을 줄여 Working Set 합을 RAM 이하로 낮추거나 물리 RAM을 증설해야 합니다.",
+    "docsKeywords": "OSTEP Page Replacement, Belady Anomaly, Linux Active Inactive LRU MGLRU, vmstat si so",
+    "refs": ["ostep", "kernel_mm", "man_vmstat", "kernel_oom"],
+    "related": ["C2-04", "DYN-08", "DYN-10", "LAY-03", "AUX-02"],
+    "faqs": [
+      [
+        "FIFO 교체에서 물리 메모리를 더 꽂아 프레임 수를 늘렸는데 왜 페이지 폴트가 오히려 늘어날 수 있나요(Belady의 이상)?",
+        "FIFO는 스택 속성(Inclusion Property)을 만족하지 않기 때문입니다. 즉, 프레임 N개일 때 RAM에 들어 있는 페이지 집합이 프레임 N+1개일 때의 부분집합이 되리라는 보장이 없어, 특정 참조 순서에서는 프레임을 늘린 배치가 오히려 직전에 내쫓은 페이지를 곧바로 다시 찾게 만듭니다.",
+        "find",
+        "AUX-08|repl_fifo",
+        "FIFO 교체 보기"
+      ],
+      [
+        "Linux 커널은 왜 단일 LRU 대신 Active와 Inactive 두 리스트(및 MGLRU)를 쓰나요?",
+        "단일 LRU에서는 수십 GB 로그 파일을 한 번만 순차 읽기(grep 등)해도 그 페이지들이 모두 LRU 선두를 차지해, 정작 DB가 자주 쓰던 핫 페이지들이 밀려나는 캐시 오염이 생깁니다. Linux 이중 리스트는 1회성 참조를 Inactive에 머물게 하고 2회 이상 재참조된 페이지만 Active로 승격시켜 작업 집합을 지킵니다.",
+        "find",
+        "AUX-08|active_inactive_lru",
+        "Linux Active/Inactive LRU 보기"
+      ],
+      [
+        "운영 서버가 스래싱에 빠졌을 때 top과 vmstat에서 어떤 수치가 나타나나요?",
+        "vmstat 1에서 si(swap in)와 so(swap out)가 지속적으로 높게 찍히고, iostat에서 스왑 디스크 %util이 치솟는 반면 CPU %us(사용자 연산)는 급격히 떨어지고 %wa(iowait)와 응답 지연이 폭증합니다.",
+        "find",
+        "AUX-08|thrashing",
+        "스래싱 노드 보기"
+      ]
+    ],
+    "check": {
+      "q": "운영 중인 서버에서 실행 중인 프로세스들의 Working Set 합이 가용 물리 RAM을 초과해 스래싱(Thrashing)이 발생하고 vmstat의 si/so와 Major Fault가 폭증할 때, 근본적인 해결 방향은 무엇인가요?",
+      "c": [
+        "스래싱 상태에서도 프로세스를 더 많이 동시에 실행시켜 CPU 활용률을 강제로 100%까지 올린다",
+        "동시 실행 작업·캐시 상한을 줄여 전체 Working Set을 줄이거나 물리 RAM을 증설해 RAM 용량 안으로 맞춘다",
+        "페이지 교체 알고리즘을 LRU에서 FIFO로 바꾸면 Belady의 이상 덕분에 스왑 I/O가 사라진다"
+      ],
+      "a": 1,
+      "why": "스래싱은 교체 알고리즘의 문제가 아니라 활성 작업 집합(Working Set) 총량이 물리 RAM보다 크기 때문에 발생하는 용량 초과 악순환입니다. 동시성이나 메모리 상한을 줄이거나 물리 RAM을 늘려야 해소됩니다."
+    },
+    "canvas": {
+      "cols": 4,
+      "rows": 2,
+      "colW": 316,
+      "rowH": 164,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-theory",
+        "label": "고전 페이지 교체 정책 (이론 → 하드웨어 근사)",
+        "nodes": ["repl_opt", "repl_fifo", "repl_lru", "repl_clock"],
+        "tone": "blue"
+      },
+      {
+        "id": "g-linux",
+        "label": "Linux 실전 회수 · 스왑",
+        "nodes": ["active_inactive_lru", "swap_space"],
+        "tone": "green"
+      },
+      {
+        "id": "g-ws",
+        "label": "작업 집합 초과 · 스래싱",
+        "nodes": ["working_set", "thrashing"],
+        "tone": "red"
+      }
+    ],
+    "nodes": [
+      { "id": "repl_opt", "col": 0, "row": 0, "tone": "purple" },
+      { "id": "repl_fifo", "col": 0, "row": 1, "tone": "slate" },
+      { "id": "repl_lru", "col": 1, "row": 0, "tone": "blue" },
+      { "id": "repl_clock", "col": 1, "row": 1, "tone": "green" },
+      { "id": "active_inactive_lru", "col": 2, "row": 0, "tone": "green" },
+      { "id": "swap_space", "col": 2, "row": 1, "tone": "amber" },
+      { "id": "working_set", "col": 3, "row": 0, "tone": "amber" },
+      { "id": "thrashing", "col": 3, "row": 1, "tone": "red" }
+    ],
+    "edges": [
+      {
+        "source": "repl_opt",
+        "target": "repl_lru",
+        "label": "past approximates future",
+        "labelKo": "과거로 OPT 근사",
+        "kind": "이론 계승",
+        "kindCode": "O",
+        "explanation": "미래 참조열을 알 수 없어 구현할 수 없는 OPT 대신, 최근에 자주 쓰인 페이지가 곧 다시 쓰인다는 시간 지역성을 가정해 LRU로 근사합니다."
+      },
+      {
+        "source": "repl_opt",
+        "target": "repl_fifo",
+        "label": "baseline vs Belady anomaly",
+        "labelKo": "이론 하한 vs Belady 이상",
+        "kind": "성능 비교",
+        "kindCode": "L",
+        "explanation": "가장 단순한 FIFO는 참조 여부를 보지 않아 핫 페이지도 내쫓으며, 프레임을 늘려도 폴트가 증가하는 Belady의 이상이 OPT·LRU와 달리 발생합니다."
+      },
+      {
+        "source": "repl_fifo",
+        "target": "repl_clock",
+        "label": "add Accessed bit chance",
+        "labelKo": "참조 비트 유예",
+        "kind": "알고리즘 개선",
+        "kindCode": "A",
+        "explanation": "FIFO 큐에 PTE의 Accessed 비트를 결합해 시계 바늘이 돌 때 비트가 1인 페이지는 0으로 끄고 다음으로 넘겨 한 번 더 기회를 주는 Clock으로 보완했습니다."
+      },
+      {
+        "source": "repl_lru",
+        "target": "repl_clock",
+        "label": "low-cost hardware approx",
+        "labelKo": "원형 비트 근사",
+        "kind": "실전 근사",
+        "kindCode": "A",
+        "explanation": "순수 LRU처럼 매 메모리 접근마다 커널 락을 잡고 노드를 옮기는 비용을 없애기 위해 하드웨어 MMU가 찍는 Accessed 비트 기반 Clock 근사를 사용합니다."
+      },
+      {
+        "source": "repl_lru",
+        "target": "active_inactive_lru",
+        "label": "2-list / MGLRU scan guard",
+        "labelKo": "이중 LRU 보호",
+        "kind": "커널 발전",
+        "kindCode": "A",
+        "explanation": "단일 LRU가 단발성 대용량 순차 읽기에 쉽게 오염되는 약점을 막기 위해 Linux는 Inactive와 Active 이중 리스트(및 MGLRU)로 2회 참조를 검증합니다."
+      },
+      {
+        "source": "repl_clock",
+        "target": "active_inactive_lru",
+        "label": "PTE Accessed bit rotation",
+        "labelKo": "참조 비트 순환",
+        "kind": "구현 결합",
+        "kindCode": "O",
+        "explanation": "Linux 커널은 Inactive와 Active 리스트 꼬리에서 PTE의 Accessed 비트를 검사해 최근 참조된 페이지는 보호하고 참조 없는 페이지를 회수 후보로 내립니다."
+      },
+      {
+        "source": "active_inactive_lru",
+        "target": "swap_space",
+        "label": "pageout cold anon pages",
+        "labelKo": "비활성 스왑 아웃",
+        "kind": "디스크 대피",
+        "kindCode": "S",
+        "explanation": "Inactive 리스트 끝까지 도달한 익명 페이지 중 최근 참조가 없는 페이지는 디스크 스왑 공간으로 기록해 물리 프레임을 회수하고 PTE에 스왑 슬롯을 남깁니다."
+      },
+      {
+        "source": "active_inactive_lru",
+        "target": "working_set",
+        "label": "keep hot working set",
+        "labelKo": "작업 집합 유지",
+        "kind": "캐시 보호",
+        "kindCode": "D",
+        "explanation": "Active 리스트와 MGLRU 세대 관리는 현재 실행 중인 프로세스들의 핵심 Working Set 페이지들이 불필요하게 밀려나지 않도록 RAM에 우선 유지합니다."
+      },
+      {
+        "source": "working_set",
+        "target": "thrashing",
+        "label": "sum(Working Set) > RAM",
+        "labelKo": "Working Set > RAM 시 스래싱",
+        "kind": "용량 초과",
+        "kindCode": "F",
+        "explanation": "동시 실행 프로세스들의 Working Set 합이 물리 RAM 크기를 넘어서면 어떤 교체 정책을 써도 곧바로 다시 쓸 페이지를 내쫓는 스래싱에 빠집니다."
+      },
+      {
+        "source": "swap_space",
+        "target": "thrashing",
+        "label": "si/so & major fault spike",
+        "labelKo": "스왑·폴트 폭증",
+        "kind": "악순환 발현",
+        "kindCode": "F",
+        "explanation": "방금 스왑 아웃한 페이지를 직후 Major Fault로 다시 스왑 인하느라 vmstat의 si/so가 폭증하고, 프로세스들이 디스크만 기다리며 CPU 효율이 곤두박질칩니다."
+      }
+    ]
+  },
+  {
+    "id": "C3-05",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "graph",
+    "title": "커널 동적 메모리 할당기 내부 구조 (Buddy System & Slab/Slub)",
+    "scope": "Buddy · SLUB · kmalloc/vmalloc (C3)",
+    "summary": "Linux 커널이 물리 RAM 프레임을 2^order 단위로 분할·병합하는 Buddy 할당기와, 4KB 페이지를 잘라 task_struct·inode·dentry 같은 소형 커널 객체를 재사용하는 Slab/Slub 캐시, 그리고 kmalloc()과 vmalloc()의 물리·가상 연속성 차이를 해부합니다.",
+    "chapter": "사용자 공간 앱은 `glibc`의 `malloc()`을 통해 힙 메모리를 나누어 쓰지만, OS 커널 자체도 실행 도중 수많은 커널 자료구조(`task_struct`, `inode`, `dentry`, 네트워크 버퍼, 드라이버 DMA 버퍼)를 동적으로 할당하고 해제해야 합니다. Linux 커널은 이를 **2계층 동적 할당기(Buddy + Slab/Slub)**로 해결합니다.\n\n#### 동작과 관계\n\n상단 **물리 페이지 할당기(Buddy System)**는 전체 `물리 페이지 프레임(4KB)`을 `2^order`(order 0 = 4KB ~ order 10 = 4MB) 크기 단위로 묶어 **order별 프리 리스트**(`/proc/buddyinfo`)로 관리합니다. 상위 `order` 블록이 필요하면 더 큰 블록을 반으로 쪼개(**Split**) 절반을 내주고 나머지 절반(짝꿍 버디)을 하위 리스트에 남깁니다. 반대로 두 인접 버디 블록이 모두 해제되면 즉시 하나의 상위 `order` 연속 블록으로 합쳐(**Coalesce**) 외부 단편화를 억제합니다.\n\n하지만 커널 객체 대부분은 4KB보다 훨씬 작습니다(예: 192B `dentry`, 수 KB `task_struct`). 여기에 매번 최소 4KB 버디 블록을 주면 극심한 내부 단편화가 발생하므로, 가운데 오른쪽 **SLUB 소형 커널 객체 캐시**가 버디로부터 1~수 페이지를 받아 동일 유형 객체 크기별로 쪼개어 `kmem_cache` 풀을 운영합니다. 해제된 객체는 초기화 비용 없이 다음 할당에 즉시 재사용됩니다. 왼쪽 아래 **커널 할당 API**는 호출 목적에 따라 갈라집니다. `kmalloc()`은 SLUB/버디를 거쳐 **가상 주소와 물리 주소가 모두 연속된** 메모리를 주므로 하드웨어 DMA 버퍼에 필수이며, `vmalloc()`은 물리 RAM에서 흩어진 order-0 페이지들을 모아 **가상 주소만 연속되게** 매핑해 대용량 할당 성공률을 높입니다.\n\n- **실시간 관측**: `/proc/buddyinfo`로 order 0~10별 물리 연속 여유 블록 수를 보고, `slabtop`이나 `/proc/slabinfo`로 어떤 `kmem_cache`(`dentry`, `inode_cache`, `kmalloc-1k`)가 커널 메모리를 점유 중인지 확인합니다.\n- **GFP 플래그**: 커널 할당 시 잠들 수 있는 일반 경로는 `GFP_KERNEL`, 인터럽트나 스핀락 안에서는 수면 없이 즉시 처리하는 `GFP_ATOMIC`을 구분해 넘깁니다.\n\n#### 핵심 구분\n\n**`kmalloc()`과 `vmalloc()`은 모두 커널 공간에서 메모리를 빌려 주지만 물리 연속성과 성능 비용이 정반대입니다.** `kmalloc()`은 물리 연속 RAM을 직접 매핑(Direct Map) 영역에서 그대로 내어 주므로 TLB 효율이 좋고 PCIe 장치의 DMA 전송에 그대로 쓸 수 있지만, 메모리가 파편화된 상태에서 수 MB를 요구하면 실패할 수 있습니다.\n\n반면 `vmalloc()`은 물리적으로 연속될 필요가 없어 `order 0` 단위의 낱개 4KB 프레임만 남아 있어도 수십 MB 커널 모듈(`.ko`)이나 큰 테이블 할당에 성공하지만, 별도 커널 페이지 테이블 매핑과 TLB 플러시 비용이 추가로 발생합니다.",
+    "docsKeywords": "man 1 slabtop, /proc/buddyinfo, /proc/slabinfo, kmalloc vmalloc GFP_KERNEL",
+    "refs": ["kernel_mm", "kernel_docs", "man_slabtop", "man_proc"],
+    "related": ["C2-04", "C3-01", "LAY-04", "AUX-07", "DYN-10", "C2-01"],
+    "faqs": [
+      [
+        "Linux에서 파일 수백만 개를 탐색했더니 free -h의 used가 늘어나고 slabtop에서 dentry가 1위입니다. 버그(누수)인가요?",
+        "누수가 아니라 커널이 경로 탐색 속도를 높이기 위해 SLUB의 dentry와 inode_cache 풀에 최근 파일 메타데이터를 캐싱해 둔 정상 동작(SReclaimable)입니다. 메모리 압박이 오면 kswapd가 vm.vfs_cache_pressure 비율에 따라 이 슬랩 캐시도 자동으로 회수합니다.",
+        "find",
+        "C3-05|slab_cache_obj",
+        "kmem_cache 슬랩 캐시 보기"
+      ],
+      [
+        "장치 드라이버가 DMA 전송용 버퍼를 할당할 때 왜 vmalloc() 대신 kmalloc()이나 dma_alloc_coherent()를 쓰나요?",
+        "장치의 DMA 컨트롤러는 CPU의 MMU 가상 주소를 거치지 않고 물리 RAM 버스 주소를 직접 읽고 씁니다(Scatter-Gather 미지원 시). 따라서 물리적으로 흩어진 프레임을 가상 주소로만 이어 붙인 vmalloc() 버퍼 대신, 물리 주소까지 연속된 kmalloc()이나 DMA 전용 할당기가 필요합니다.",
+        "find",
+        "C3-05|kmalloc_api",
+        "kmalloc API 보기"
+      ],
+      [
+        "/proc/buddyinfo에서 order 0과 1에는 숫자가 많은데 상위 order 4~10이 모두 0이면 어떤 의미인가요?",
+        "물리 RAM 전체 여유량은 남아 있지만 64KB~4MB 이상 연속된 물리 페이지 블록이 모두 쪼개져 외부 단편화가 심화되었음을 뜻합니다. 이 상태에서는 커널이 kcompactd 메모리 압축을 돌리거나 대용량 kmalloc · 2MB Huge Page 할당이 지연·실패할 수 있습니다.",
+        "find",
+        "C3-05|order_freelist",
+        "order별 프리 리스트 보기"
+      ]
+    ],
+    "check": {
+      "q": "Linux 커널 내부에서 128바이트 크기의 dentry 구조체나 task_struct를 초당 수만 개씩 생성·해제해야 할 때, Buddy 할당기 위에 SLUB(Slab) 할당기를 추가로 두는 가장 핵심적인 이유는 무엇인가요?",
+      "c": [
+        "SLUB 할당기가 커널 객체를 디스크의 스왑 공간에 직접 저장해 RAM 사용을 0으로 만들기 때문에",
+        "SLUB 할당기가 모든 커널 객체의 물리 주소를 항상 비연속 vmalloc으로만 매핑해 TLB 적중을 높이기 때문에",
+        "Buddy가 내주는 최소 4KB 페이지를 소형 객체 크기로 분할·캐싱해 내부 단편화를 없애고 CPU별 풀에서 객체 초기화 없이 빠르게 재사용하기 때문에"
+      ],
+      "a": 2,
+      "why": "Buddy 할당기는 최소 4KB(2^0 페이지) 단위로만 배정하므로 소형 커널 구조체를 직접 담으면 내부 단편화와 할당 락 경합이 큽니다. SLUB 할당기가 4KB 페이지를 전용 객체 슬롯으로 쪼개어 재사용함으로써 내부 단편화와 생성 비용을 모두 제거합니다."
+    },
+    "canvas": {
+      "cols": 3,
+      "rows": 3,
+      "colW": 316,
+      "rowH": 164,
+      "nodeW": 196,
+      "nodeH": 86,
+      "padX": 52,
+      "padY": 58
+    },
+    "groups": [
+      {
+        "id": "g-buddy",
+        "label": "물리 페이지 할당기 (Buddy · 2^order 연속 블록)",
+        "nodes": ["phys_frame", "buddy_alloc", "order_freelist"],
+        "tone": "amber"
+      },
+      {
+        "id": "g-kapi",
+        "label": "커널 메모리 할당 API (연속성 대비)",
+        "nodes": ["vmalloc_api", "kmalloc_api"],
+        "tone": "purple"
+      },
+      {
+        "id": "g-slab",
+        "label": "SLUB 소형 커널 객체 캐시 (내부 단편화 제거)",
+        "nodes": ["slab_alloc", "slab_cache_obj", "pcb"],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      { "id": "phys_frame", "col": 0, "row": 0, "tone": "slate" },
+      { "id": "buddy_alloc", "col": 1, "row": 0, "tone": "blue" },
+      { "id": "order_freelist", "col": 2, "row": 0, "tone": "amber" },
+      { "id": "vmalloc_api", "col": 0, "row": 1, "tone": "purple" },
+      { "id": "slab_alloc", "col": 1, "row": 1, "tone": "green" },
+      { "id": "slab_cache_obj", "col": 2, "row": 1, "tone": "green" },
+      { "id": "kmalloc_api", "col": 0, "row": 2, "tone": "blue" },
+      { "id": "pcb", "col": 2, "row": 2, "tone": "slate" }
+    ],
+    "edges": [
+      {
+        "source": "phys_frame",
+        "target": "buddy_alloc",
+        "label": "4KB frames -> 2^n blocks",
+        "labelKo": "2^n 블록 관리",
+        "kind": "물리 기반",
+        "kindCode": "O",
+        "explanation": "Buddy 할당기는 전체 물리 RAM의 4KB 페이지 프레임들을 2^0(4KB)부터 2^10(4MB)까지의 연속 블록 단위로 묶어 커널 전체에 공급합니다."
+      },
+      {
+        "source": "buddy_alloc",
+        "target": "order_freelist",
+        "label": "split upper order",
+        "labelKo": "상위 블록 분할",
+        "kind": "분할 할당",
+        "kindCode": "A",
+        "explanation": "요청된 order 리스트가 비어 있으면 더 큰 order 블록을 반으로 쪼개(Split) 절반을 할당하고 나머지 짝꿍 버디를 하위 프리 리스트에 넣습니다."
+      },
+      {
+        "source": "order_freelist",
+        "target": "buddy_alloc",
+        "label": "coalesce twin buddies",
+        "labelKo": "인접 버디 병합",
+        "kind": "단편화 억제",
+        "kindCode": "D",
+        "explanation": "메모리가 해제될 때 인접한 동일 크기의 짝꿍 버디 블록도 비어 있으면 즉시 하나로 합쳐(Coalesce) 상위 order 리스트로 되돌려 외부 단편화를 막습니다."
+      },
+      {
+        "source": "buddy_alloc",
+        "target": "slab_alloc",
+        "label": "supply 1..N order pages",
+        "labelKo": "SLUB용 페이지 공급",
+        "kind": "계층 공급",
+        "kindCode": "D",
+        "explanation": "SLUB 할당기가 소형 커널 객체 슬롯을 채울 새 슬랩 공간이 부족해지면, 하부 Buddy 할당기로부터 4KB(또는 수 페이지) 연속 물리 블록을 받아 옵니다."
+      },
+      {
+        "source": "phys_frame",
+        "target": "vmalloc_api",
+        "label": "gather scattered order-0",
+        "labelKo": "비연속 4KB 프레임 수집",
+        "kind": "비연속 수집",
+        "kindCode": "D",
+        "explanation": "vmalloc()은 물리적으로 연속된 큰 블록을 구하기 어려울 때도 흩어져 있는 낱개 4KB(order 0) 물리 프레임들을 하나씩 모아 커널 페이지 테이블로 이어 붙입니다."
+      },
+      {
+        "source": "vmalloc_api",
+        "target": "kmalloc_api",
+        "label": "virt-only vs phys+virt",
+        "labelKo": "가상 연속 vs 물리 연속(DMA)",
+        "kind": "특성 대비",
+        "kindCode": "L",
+        "explanation": "vmalloc()이 가상 주소만 연속되게 매핑해 대용량에 강한 반면, kmalloc()은 물리 주소까지 연속 보장해 DMA와 Direct Map 고속 접근에 적합합니다."
+      },
+      {
+        "source": "buddy_alloc",
+        "target": "kmalloc_api",
+        "label": "large phys-contiguous",
+        "labelKo": "대형 물리 연속",
+        "kind": "직접 할당",
+        "kindCode": "A",
+        "explanation": "kmalloc()에 8KB를 초과하는 비교적 큰 크기가 요청되면 SLUB 범용 캐시 대신 Buddy 할당기에서 직접 2^order 연속 물리 페이지를 받아 반환합니다."
+      },
+      {
+        "source": "slab_alloc",
+        "target": "kmalloc_api",
+        "label": "kmalloc-8 .. kmalloc-8k",
+        "labelKo": "범용 크기 캐시 할당",
+        "kind": "소형 할당",
+        "kindCode": "A",
+        "explanation": "작은 크기의 일반 kmalloc() 호출은 SLUB가 미리 준비해 둔 2의 배수 크기 범용 슬랩 캐시(kmalloc-64, kmalloc-1k 등)에서 락 없이 즉시 내어 줍니다."
+      },
+      {
+        "source": "slab_alloc",
+        "target": "slab_cache_obj",
+        "label": "per-type kmem_cache",
+        "labelKo": "유형별 슬랩 풀",
+        "kind": "객체 캐싱",
+        "kindCode": "O",
+        "explanation": "SLUB는 자주 쓰이는 커널 구조체마다 전용 kmem_cache 풀을 만들어 CPU 코어 로컬 리스트에 보관함으로써 내부 단편화와 할당 지연을 최소화합니다."
+      },
+      {
+        "source": "slab_cache_obj",
+        "target": "pcb",
+        "label": "task_struct / inode / dentry",
+        "labelKo": "PCB·inode·dentry 재사용",
+        "kind": "객체 공급",
+        "kindCode": "S",
+        "explanation": "fork() 시 새 task_struct(PCB)와 파일 탐색 시 inode·dentry 객체가 전용 kmem_cache에서 할당되며, 해제 후에도 캐시에서 곧바로 재사용됩니다."
+      }
+    ]
+  },
+  {
+    "id": "DYN-10",
+    "part": "4. 가상 메모리 · 주소 변환 · 페이징",
+    "typ": "sequence",
+    "title": "메모리 압박, kswapd 회수, OOM Killer 발동 흐름",
+    "scope": "워터마크 · 회수 · OOM (8단계)",
+    "summary": "여유 물리 RAM이 Low Watermark 아래로 떨어져 kswapd가 백그라운드 회수를 시작하는 단계부터, 급격한 압박으로 Min Watermark가 깨져 Direct Reclaim 지연이 발생하고, 끝내 OOM Killer가 oom_score 기반으로 SIGKILL 희생양을 골라 프레임을 되찾는 8단계 전체 흐름입니다.",
+    "chapter": "Linux 커널은 물리 RAM이 0바이트까지 바닥난 뒤에야 반응하지 않습니다. 메모리 존(Zone)마다 **High · Low · Min 세 단계 워터마크(Watermark)**를 세워 두고 단계적으로 압박에 대응하며, 최악의 경우 커널 전체가 멈추지 않도록 한 프로세스를 희생시켜 시스템을 살립니다.\n\n#### 동작과 관계\n\n1단계에서 애플리케이션이 새 메모리를 할당하다 남은 물리 프레임이 **`WMARK_LOW`** 아래로 내려가면, 2단계에서 커널 할당기가 요청 스레드는 멈추지 않게 통과시키면서 백그라운드 데몬 **`kswapd`**를 비동기로 깨웁니다. 3단계에서 `kswapd`는 수정되지 않은 Clean 파일 페이지 캐시를 즉시 버리고, Dirty 페이지는 디스크로 플러시하며, 오래 안 쓴 익명 페이지는 스왑 공간으로 내보내 **`WMARK_HIGH`**까지 여유 메모리를 확보합니다.\n\n하지만 메모리 할당 속도가 `kswapd`의 회수 속도를 압도해 남은 프레임이 최후 방어선인 **`WMARK_MIN`**마저 뚫고 내려가면, 4단계 **Direct Reclaim(직접 회수)**가 발동됩니다. 이때는 메모리를 요청한 애플리케이션 스레드 자신이 실행을 멈춘 채 직접 페이지 회수 작업을 떠안기 때문에 서비스 응답 지연이 수백 밀리초 이상 급증합니다. 5단계에서 페이지 캐시·스왑·메모리 압축까지 모두 실패하면 커널은 **`OOM Killer`(`out_of_memory()`)**를 호출합니다. 6단계에서 OOM Killer는 각 프로세스의 RSS·스왑 점유율과 `/proc/<pid>/oom_score_adj` 보정치를 합산해 `oom_score`가 가장 높은 프로세스를 고르고, 7단계에서 대상에 **`SIGKILL(9)`**을 보내며 `dmesg`에 `Out of memory: Killed process` 로그를 남깁니다. 8단계에서 종료된 프로세스의 물리 RAM 프레임이 대량으로 풀려나며 남은 서비스들이 정상 회복됩니다.\n\n- **컨테이너 cgroup OOM**: 호스트 전체 RAM이 넉넉하더라도 특정 컨테이너의 `cgroup memory.max` 한도를 넘기면 동일한 OOM Killer 루틴이 해당 cgroup 내부 프로세스를 대상으로 실행됩니다.\n- **보호 설정**: DB나 핵심 데몬이 먼저 죽지 않도록 하려면 `oom_score_adj`를 `-1000`에 가까운 음수로 낮추어 OOM 점수를 조정합니다.\n\n#### 핵심 구분\n\n**`kswapd` 백그라운드 회수, Direct Reclaim, OOM Killer는 압박 강도가 단계적으로 에스컬레이션되는 연속선상의 세 방어선입니다.** 평상시 `kswapd`가 조용히 페이지 캐시를 비워 줄 때는 앱이 멈추지 않지만, `WMARK_MIN` 아래로 떨어져 Direct Reclaim에 들어가면 지연 꼬리(Tail Latency)가 급격히 튑니다.\n\nOOM Killer가 발동되었다는 것은 이미 시스템(또는 cgroup) 내 회수 가능한 모든 페이지 캐시와 스왑 여유가 소진되었다는 뜻이므로, 단순히 OOM 로그만 지우지 말고 메모리 누수 여부, `cgroup` 메모리 한도, 또는 Java/Go 런타임 힙 상한을 점검해야 합니다.",
+    "docsKeywords": "docs.kernel.org/mm/oom.html, man 1 dmesg, /proc/<pid>/oom_score_adj, Direct Reclaim",
+    "refs": ["kernel_oom", "kernel_mm", "man_free", "man_vmstat", "man_proc"],
+    "related": ["C2-04", "AUX-08", "C3-05", "DYN-08", "DYN-05", "C2-01"],
+    "faqs": [
+      [
+        "OOM Killer가 어떤 기준으로 죽일 프로세스를 선택하고, 중요 DB 프로세스를 보호하려면 어떻게 하나요?",
+        "커널 badness() 함수가 각 프로세스의 실제 물리 메모리 점유율(RSS + 스왑 사용량)을 전체 대비 천분율(0~1000)로 계산한 뒤, /proc/<pid>/oom_score_adj(-1000~+1000) 값을 더해 최종 oom_score가 가장 높은 대상을 고릅니다. DB 프로세스의 oom_score_adj를 -500이나 -1000으로 낮추면 OOM 대상에서 보호할 수 있습니다.",
+        "find",
+        "DYN-10|oom_killer",
+        "OOM Killer 참여자 보기"
+      ],
+      [
+        "OOM Killer가 프로세스를 강제 종료한 흔적은 어디에서 확인할 수 있나요?",
+        "커널 링 버퍼(dmesg -T 또는 journalctl -k)를 조회하면 'Out of memory: Killed process <PID> (<이름>) total-vm:... anon-rss:...' 형태의 로그가 남아 당시 어떤 프로세스가 왜 선택되었는지 확인할 수 있습니다.",
+        "find",
+        "DYN-10|kswapd_daemon",
+        "kswapd 워커 보기"
+      ],
+      [
+        "서버에 빈 메모리가 꽤 남았는데도 컨테이너 안의 프로세스가 OOMKilled 당하는 이유는 무엇인가요?",
+        "Linux cgroup v2 메모리 제어기(memory.max)가 컨테이너 그룹만의 독립적인 메모리 상한을 강제하기 때문입니다. 호스트 전체 RAM에 여유가 있어도 해당 cgroup의 사용량이 한도에 도달하고 회수가 실패하면 cgroup 범위 OOM Killer가 즉시 발동합니다.",
+        "go",
+        "AUX-08",
+        "페이지 교체·스래싱 보기"
+      ]
+    ],
+    "check": {
+      "q": "Linux 메모리 압박 상황에서 Free 프레임이 Low Watermark 아래일 때와 Min Watermark 아래로 떨어졌을 때 커널 동작의 가장 큰 차이는 무엇인가요?",
+      "c": [
+        "Low Watermark 미만에서는 kswapd가 백그라운드 비동기 회수를 시작하지만, Min Watermark까지 뚫리면 메모리를 요청한 앱 스레드가 직접 멈춰 회수하는 Direct Reclaim에 걸려 지연이 급증한다",
+        "Low Watermark 미만에서 즉시 OOM Killer가 SIGKILL을 보내고, Min Watermark 미만에서는 kswapd가 잠든다",
+        "Min Watermark 미만에서는 커널이 페이지 테이블을 끄고 모든 프로세스에 물리 주소를 직접 할당한다"
+      ],
+      "a": 0,
+      "why": "Low Watermark에서는 kswapd 커널 스레드가 백그라운드에서 비동기로 페이지를 회수하므로 요청 앱은 계속 달릴 수 있지만, Min Watermark까지 무너지면 할당 요청 스레드 자신이 Direct Reclaim을 수행하느라 응답 지연이 크게 튑니다."
+    },
+    "participants": [
+      { "id": "alloc_app", "label": "메모리 할당 요청 앱", "element": "app", "tone": "green" },
+      { "id": "allocator_wm", "label": "커널 할당기 · Watermark", "element": "buddy_alloc", "tone": "blue" },
+      { "id": "kswapd", "label": "kswapd 백그라운드 워커", "element": "kswapd_daemon", "tone": "purple" },
+      { "id": "pcache_swap", "label": "페이지 캐시 · 스왑", "element": "swap_space", "tone": "amber" },
+      {
+        "id": "oom_killer",
+        "label": "OOM Killer",
+        "element": "oom_killer",
+        "tone": "red",
+        "explanation": "모든 페이지 캐시 회수와 스왑 아웃이 실패했을 때 커널 패닉을 막기 위해 badness()로 oom_score가 가장 높은 프로세스에 SIGKILL을 보내 메모리를 회수하는 최후 방어선입니다."
+      }
+    ],
+    "steps": [
+      {
+        "from": 0,
+        "to": 1,
+        "label": "alloc_pages() < WMARK_LOW",
+        "labelKo": "할당 시 Low 워터마크 하회",
+        "kind": "압박 감지",
+        "kindCode": "A",
+        "state": "Zone Free < WMARK_LOW · 할당 성공하나 백그라운드 회수 필요 감지",
+        "explanation": "애플리케이션의 힙 확장이나 페이지 폴트로 물리 프레임을 할당하는 과정에서 메모리 존의 여유 프레임 개수가 Low Watermark 기준선 아래로 내려갑니다."
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "label": "wakeup_kswapd() async",
+        "labelKo": "kswapd 비동기 깨움",
+        "kind": "백그라운드 기동",
+        "kindCode": "O",
+        "state": "Kernel Thread · 요청 앱은 멈추지 않고 kswapdN 데몬만 비동기 기상",
+        "explanation": "커널 할당기가 요청 프로세스는 그대로 실행하게 두고, 해당 NUMA 노드의 백그라운드 회수 데몬인 kswapd 스레드를 깨워 여유 메모리 확보를 지시합니다."
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "label": "drop clean / flush dirty / swap",
+        "labelKo": "캐시 해제·플러시·스왑 아웃",
+        "kind": "페이지 회수",
+        "kindCode": "D",
+        "state": "Background Reclaim · Clean 캐시 즉시 버림, Dirty 플러시, 익명 스왑",
+        "explanation": "kswapd가 Clean 페이지 캐시는 즉시 해제하고 수정된 Dirty 페이지는 디스크로 플러시하며 오래된 익명 페이지는 스왑으로 내보내 High Watermark까지 채웁니다."
+      },
+      {
+        "from": 1,
+        "to": 0,
+        "label": "free < WMARK_MIN -> Direct Reclaim",
+        "labelKo": "Min 하회·Direct Reclaim 지연",
+        "kind": "동기 직접 회수",
+        "kindCode": "F",
+        "state": "Zone Free < WMARK_MIN · 요청 스레드가 직접 멈춰 회수하며 지연 급증",
+        "explanation": "메모리 할당 속도가 너무 빨라 Min Watermark마저 무너지면 요청한 앱 스레드가 직접 멈춰 서서 동기 회수(Direct Reclaim)를 수행하느라 응답 지연이 폭증합니다."
+      },
+      {
+        "from": 1,
+        "to": 4,
+        "label": "reclaim failed -> out_of_memory()",
+        "labelKo": "회수 실패·OOM Killer 호출",
+        "kind": "비상 진입",
+        "kindCode": "F",
+        "state": "OOM Trigger · 회수·압축·스왑 모두 실패하여 OOM Killer 루틴 호출",
+        "explanation": "Direct Reclaim과 메모리 압축, 스왑 아웃까지 모두 실패해 더는 단일 4KB 프레임조차 내줄 수 없게 되자 커널이 최후 수단으로 OOM Killer를 호출합니다."
+      },
+      {
+        "from": 4,
+        "to": 4,
+        "label": "badness(RSS + oom_score_adj)",
+        "labelKo": "oom_score 산정",
+        "kind": "희생양 선정",
+        "kindCode": "O",
+        "state": "Scoring · 모든 태스크의 RSS와 oom_score_adj 합산해 최고 점수 선정",
+        "explanation": "OOM Killer가 badness() 함수로 각 프로세스의 물리 메모리·스왑 점유율과 oom_score_adj 보정치를 계산해 가장 점수가 높은 희생 프로세스를 고릅니다."
+      },
+      {
+        "from": 4,
+        "to": 0,
+        "label": "SIGKILL + dmesg Out of memory",
+        "labelKo": "SIGKILL 전송·dmesg 기록",
+        "kind": "강제 종료",
+        "kindCode": "F",
+        "state": "Killed · 최고 점수 프로세스에 SIGKILL 전송 및 커널 로그 기록",
+        "explanation": "선정된 프로세스에 가로챌 수 없는 SIGKILL(9)을 즉시 보내 종료시키고, dmesg 커널 로그에 'Out of memory: Killed process'와 점수 내역을 남깁니다."
+      },
+      {
+        "from": 0,
+        "to": 1,
+        "label": "exit -> bulk frames freed",
+        "labelKo": "프레임 대량 반환·회복",
+        "kind": "메모리 회복",
+        "kindCode": "S",
+        "state": "Recovery · 종료된 프로세스 프레임 반환으로 워터마크 이상 회복",
+        "explanation": "종료된 프로세스가 점유하던 대량의 물리 RAM 프레임과 페이지 테이블이 즉시 커널 할당기로 반환되면서 워터마크가 회복되어 남은 서비스들이 유지됩니다."
+      }
+    ]
+  }
+]
