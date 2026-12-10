@@ -120,7 +120,8 @@
         "C3-03",
         "DYN-07",
         "C2-07",
-        "AUX-11"
+        "AUX-11",
+        "AUX-15"
       ]
     },
     "kernel": {
@@ -140,7 +141,9 @@
         "LAY-02",
         "DYN-02",
         "C2-07",
-        "LAY-06"
+        "LAY-06",
+        "AUX-14",
+        "AUX-15"
       ]
     },
     "bootloader": {
@@ -1371,6 +1374,7 @@
       "drill": "AUX-05",
       "related": [
         "AUX-05",
+        "DYN-19",
         "C2-03",
         "DYN-07",
         "C3-03"
@@ -1917,6 +1921,8 @@
       "related": [
         "C2-04",
         "DYN-10",
+        "DYN-17",
+        "AUX-14",
         "C2-01",
         "DYN-05",
         "C2-02"
@@ -2311,6 +2317,8 @@
       "related": [
         "AUX-08",
         "DYN-10",
+        "DYN-17",
+        "AUX-14",
         "C2-04",
         "LAY-03",
         "C2-02",
@@ -2676,6 +2684,8 @@
       "contrast": "일반 삭제는 링크 수와 참조 수가 모두 0이라 즉시 디스크 공간을 반환하지만, 프로세스가 FD를 쥐고 있으면 프로세스 종료나 close() 전까지 공간이 잠깁니다.",
       "related": [
         "C3-06",
+        "DYN-18",
+        "AUX-14",
         "DYN-11",
         "AUX-09",
         "C3-01",
@@ -2941,6 +2951,8 @@
       "contrast": "일반 ext4 파일은 디스크에 기록된 정적 바이트를 읽어 오지만, procfs 파일은 읽는 즉시 커널 메모리 구조체를 동적 조회해 텍스트로 생성합니다.",
       "related": [
         "AUX-10",
+        "AUX-15",
+        "DYN-17",
         "C2-05",
         "C3-06",
         "LAY-01",
@@ -2959,6 +2971,7 @@
       "contrast": "procfs가 주로 실행 중인 프로세스별 상태와 전역 통계(/proc/<pid>/*)를 담당한다면, sysfs는 시스템 장치 토폴로지와 드라이버·cgroup 제어 인터페이스에 집중합니다.",
       "related": [
         "AUX-10",
+        "AUX-15",
         "C2-05",
         "DYN-02",
         "C2-01"
@@ -3013,6 +3026,7 @@
       "contrast": "fsync()는 데이터 블록뿐 아니라 파일 크기·타임스탬프 같은 메타데이터까지 모두 동기화하고, fdatasync()는 크기 변경이 없으면 메타데이터 쓰기를 생략해 더 빠릅니다.",
       "related": [
         "DYN-12",
+        "DYN-18",
         "AUX-09",
         "C2-05",
         "LAY-05",
@@ -3924,10 +3938,15 @@
       "location": "시스템 전반 (CPU · RAM · 디스크 · 네트워크 · 커널 큐)",
       "contrast": "도구 중심의 임시방편 확인은 핵심 병목을 놓치기 쉽지만, USE 방법론은 자원 단위로 사용률·대기열 포화·오류 카운터를 체계적으로 점검해 원인을 누락하지 않습니다.",
       "related": [
-        "C1-01",
-        "C2-01",
-        "AUX-10"
-      ]
+        "AUX-14",
+        "DYN-16",
+        "DYN-17",
+        "DYN-18",
+        "DYN-19",
+        "AUX-15",
+        "C2-01"
+      ],
+      "drill": "AUX-14"
     },
     "use_util": {
       "name": "Utilization (사용률)",
@@ -3939,10 +3958,14 @@
       "location": "top(%CPU) · iostat(%util) · free(used)",
       "contrast": "사용률은 자원이 얼마나 바쁘게 돌고 있는지 보여 주지만, 요청이 줄을 서기 시작했는지(지연 급증)는 포화도 지표를 봐야 정확히 드러납니다.",
       "related": [
+        "AUX-14",
+        "DYN-16",
+        "DYN-18",
         "C2-01",
         "C3-02",
         "DYN-12"
-      ]
+      ],
+      "drill": "AUX-14"
     },
     "use_sat": {
       "name": "Saturation (포화도 · 대기열)",
@@ -3954,10 +3977,14 @@
       "location": "vmstat(r, si/so) · iostat(aqu-sz, await) · ss(Recv-Q)",
       "contrast": "사용률이 자원의 현재 가동률(%)이라면, 포화도는 처리 한계를 초과해 대기 중인 작업 잔량과 추가 지연 시간을 직접 측정합니다.",
       "related": [
+        "AUX-14",
+        "DYN-16",
+        "DYN-17",
+        "DYN-18",
         "C3-02",
-        "AUX-08",
-        "DYN-10"
-      ]
+        "AUX-08"
+      ],
+      "drill": "AUX-14"
     },
     "use_err": {
       "name": "Errors (오류 이벤트)",
@@ -3969,10 +3996,14 @@
       "location": "dmesg · ip -s link · /proc/net/snmp · smartctl",
       "contrast": "사용률과 포화도는 성능 한계와 병목을 비추는 정량 지표이고, 오류 지표는 하드웨어 고장·링크 손실·커널 자원 고갈 같은 비정상 실패를 즉시 알립니다.",
       "related": [
+        "AUX-14",
+        "AUX-15",
+        "DYN-17",
+        "DYN-19",
         "DYN-02",
-        "DYN-10",
-        "C2-05"
-      ]
+        "DYN-10"
+      ],
+      "drill": "AUX-14"
     },
     "load_avg_metric": {
       "name": "Load Average (시스템 부하 평균)",
@@ -3984,10 +4015,14 @@
       "location": "/proc/loadavg · uptime · top 상단 (calc_load)",
       "contrast": "CPU 사용률(%us+%sy)은 코어가 실제 일한 시간 비율이지만, Linux Load Average는 R 상태와 D 상태 프로세스가 대기열에 쌓인 총 수요를 반영합니다.",
       "related": [
+        "DYN-16",
+        "AUX-14",
+        "DYN-18",
         "C2-02",
         "C3-02",
         "DYN-12"
-      ]
+      ],
+      "drill": "DYN-16"
     },
     "state_uninterruptible_d": {
       "name": "D 상태 (Uninterruptible Sleep)",
@@ -3999,10 +4034,14 @@
       "location": "Kernel Space (TASK_UNINTERRUPTIBLE · ps STAT D)",
       "contrast": "S(Interruptible Sleep) 상태는 시그널이 오면 즉시 깨어나 종료되지만, D 상태는 커널 내부 I/O가 반환될 때까지 시그널이 보류되어 kill -9도 듣지 않습니다.",
       "related": [
+        "DYN-16",
+        "DYN-18",
+        "DYN-19",
+        "AUX-14",
         "C2-02",
-        "DYN-05",
-        "C2-05"
-      ]
+        "DYN-05"
+      ],
+      "drill": "DYN-16"
     },
     "runq_saturation": {
       "name": "CPU 런큐 포화 (RunQ 지연)",
@@ -4014,10 +4053,14 @@
       "location": "Kernel 스케줄러 struct rq (vmstat r · pidstat -w)",
       "contrast": "I/O 바운드 병목은 프로세스가 잠들어 %wa가 높고 %us가 낮지만, CPU 런큐 포화는 r 값이 코어 수를 초과하고 %us+%sy가 100%에 달합니다.",
       "related": [
+        "DYN-16",
+        "AUX-14",
+        "AUX-15",
         "C3-02",
         "AUX-02",
         "DYN-04"
-      ]
+      ],
+      "drill": "DYN-16"
     },
     "mem_leak_rss": {
       "name": "메모리 누수 · anon-RSS 급증",
@@ -4029,10 +4072,14 @@
       "location": "/proc/<pid>/smaps_rollup (Anonymous) · top RES",
       "contrast": "페이지 캐시 증가는 커널이 언제든 즉시 회수해 내어 줄 수 있는 건강한 캐시이지만, 익명 RSS 누수는 프로세스가 쥐고 있어 스왑이나 OOM 없이는 회수되지 않습니다.",
       "related": [
+        "DYN-17",
+        "AUX-14",
+        "AUX-08",
         "C2-04",
         "LAY-04",
         "DYN-10"
-      ]
+      ],
+      "drill": "DYN-17"
     },
     "iowait_bottleneck": {
       "name": "iowait · 스토리지 지연 병목",
@@ -4044,10 +4091,14 @@
       "location": "top/vmstat %wa · iostat -xz (await · aqu-sz · %util)",
       "contrast": "%wa는 유휴 CPU가 디스크 대기로 노는 비율이므로 백그라운드 연산 작업이 생기면 %wa 수치가 낮아질 수 있어, 실제 장치 병목은 iostat의 await와 %util로 확정해야 합니다.",
       "related": [
+        "DYN-18",
+        "AUX-14",
+        "DYN-16",
         "C2-05",
         "DYN-12",
         "AUX-08"
-      ]
+      ],
+      "drill": "DYN-18"
     },
     "fd_exhaustion": {
       "name": "FD 고갈 (EMFILE · ENFILE)",
@@ -4059,10 +4110,14 @@
       "location": "/proc/<pid>/fd · ulimit -n · /proc/sys/fs/file-nr",
       "contrast": "EMFILE은 단일 프로세스가 자신의 RLIMIT_NOFILE(ulimit -n) 한도를 넘겼을 때 발생하고, ENFILE은 커널 전체 시스템의 오픈 파일 상한에 도달했을 때 발생합니다.",
       "related": [
+        "DYN-19",
+        "AUX-14",
+        "C3-07",
         "C3-06",
         "DYN-11",
         "C3-01"
-      ]
+      ],
+      "drill": "DYN-19"
     },
     "wchan_wait": {
       "name": "wchan · /proc/<pid>/stack",
@@ -4074,10 +4129,14 @@
       "location": "/proc/<pid>/wchan · /proc/<pid>/stack · ps -o wchan",
       "contrast": "strace는 현재부터 새로 호출되는 시스템 콜을 실시간 추적하지만, 이미 오래전 커널 안에서 멈춰 있는 D·S 상태 프로세스의 위치는 /proc/<pid>/wchan과 stack으로 즉시 확인합니다.",
       "related": [
+        "DYN-19",
+        "DYN-16",
+        "AUX-15",
         "AUX-10",
         "C3-01",
         "AUX-05"
-      ]
+      ],
+      "drill": "DYN-19"
     },
     "strace_ptrace": {
       "name": "strace (ptrace 시스템 콜 추적)",
@@ -4089,10 +4148,14 @@
       "location": "User Space 추적기 ↔ 커널 ptrace 시스템 콜 경계",
       "contrast": "strace는 앱 수정 없이 모든 syscall 경계를 정밀하게 보여 주지만 ptrace 중단 오버헤드가 커서, 저부하 정밀 진단에는 strace, 상시·고부하 관측에는 eBPF/perf를 씁니다.",
       "related": [
+        "AUX-15",
+        "DYN-16",
+        "DYN-19",
         "DYN-01",
         "LAY-02",
         "C3-01"
-      ]
+      ],
+      "drill": "AUX-15"
     },
     "perf_pmu": {
       "name": "perf (PMU 샘플링 프로파일러)",
@@ -4104,10 +4167,14 @@
       "location": "CPU PMU 하드웨어 카운터 · perf_event_open() 커널",
       "contrast": "strace는 모든 시스템 콜 경계를 100% 추적해 지연을 키우지만, perf는 고정 주기로 스택을 샘플링해 1~2%대 낮은 오버헤드로 CPU 병목 핫스팟을 찾습니다.",
       "related": [
+        "AUX-15",
+        "DYN-16",
+        "AUX-14",
         "LAY-03",
         "C3-02",
         "DYN-04"
-      ]
+      ],
+      "drill": "AUX-15"
     },
     "flame_graph": {
       "name": "Flame Graph (플레임 그래프)",
@@ -4119,10 +4186,13 @@
       "location": "perf script / eBPF 스택 집계 시각화 출력",
       "contrast": "단순 함수별 자기 시간(self time) 목록은 호출 맥락이 끊기지만, 플레임 그래프는 어떤 상위 요청 경로가 문제 함수를 불렀는지 전체 스택을 함께 보여 줍니다.",
       "related": [
+        "AUX-15",
+        "DYN-16",
+        "AUX-14",
         "C3-02",
-        "DYN-01",
-        "LAY-04"
-      ]
+        "DYN-01"
+      ],
+      "drill": "AUX-15"
     },
     "ebpf_verifier": {
       "name": "eBPF 가상머신 · Verifier",
@@ -4134,10 +4204,14 @@
       "location": "Kernel Space (kernel/bpf/verifier.c · JIT · BPF 맵)",
       "contrast": "C로 짠 일반 커널 모듈은 안전장치 없이 Ring 0 메모리를 마음대로 건드릴 수 있지만, eBPF는 Verifier 정적 검증과 헬퍼 API 제약으로 커널 패닉 위험을 없앱니다.",
       "related": [
+        "AUX-15",
+        "AUX-14",
+        "C2-07",
         "C2-01",
         "LAY-02",
         "DYN-01"
-      ]
+      ],
+      "drill": "AUX-15"
     },
     "bpftrace_probe": {
       "name": "bpftrace · 동적 추적기",
@@ -4149,10 +4223,14 @@
       "location": "User Space CLI → eBPF 프로그램 · BPF 맵 커널 집계",
       "contrast": "tcpdump나 strace는 모든 이벤트를 사용자 공간으로 끌어올려 출력하지만, bpftrace는 커널 내부 BPF 맵에서 히스토그램으로 요약해 오버헤드를 극적으로 낮춥니다.",
       "related": [
+        "AUX-15",
+        "DYN-18",
+        "AUX-14",
         "DYN-01",
         "C2-05",
         "AUX-10"
-      ]
+      ],
+      "drill": "AUX-15"
     },
     "kprobe_tracepoint": {
       "name": "kprobe · Tracepoint 훅",
@@ -4164,10 +4242,13 @@
       "location": "Kernel Space (/sys/kernel/tracing/events · ftrace/eBPF)",
       "contrast": "Tracepoint는 커널이 공식 보장하는 정적 이벤트 지점이라 안정적이고 평상시 오버헤드가 거의 없으며, kprobe는 정적 지점이 없는 내부 함수까지 동적으로 찔러 볼 때 씁니다.",
       "related": [
+        "AUX-15",
+        "AUX-14",
         "AUX-10",
         "C2-01",
         "DYN-04"
-      ]
+      ],
+      "drill": "AUX-15"
     },
     "dmesg_ringbuf": {
       "name": "dmesg · 커널 링 버퍼",
@@ -4179,10 +4260,14 @@
       "location": "Kernel Space 순환 링 버퍼 (/dev/kmsg · dmesg)",
       "contrast": "애플리케이션 로그는 파일시스템을 거쳐 /var/log에 쌓이므로 디스크 장애 시 유실될 수 있지만, dmesg 링 버퍼는 커널 RAM에 기록되어 치명적 커널·장치 오류를 보존합니다.",
       "related": [
+        "AUX-15",
+        "AUX-14",
+        "DYN-17",
         "DYN-02",
         "DYN-10",
         "AUX-10"
-      ]
+      ],
+      "drill": "AUX-15"
     }
   }
 }

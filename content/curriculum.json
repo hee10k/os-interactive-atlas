@@ -29,6 +29,10 @@
     {
       "id": "p7",
       "title": "7. 가상화 · 컨테이너 격리 · 시스템 보안"
+    },
+    {
+      "id": "p8",
+      "title": "8. Linux 실전 관측 · 성능 분석 · 장애 트러블슈팅"
     }
   ],
   "order": [
@@ -81,7 +85,13 @@
     "LAY-06",
     "C3-08",
     "DYN-15",
-    "AUX-13"
+    "AUX-13",
+    "AUX-14",
+    "DYN-16",
+    "DYN-17",
+    "DYN-18",
+    "DYN-19",
+    "AUX-15"
   ],
   "nav": {
     "kernel": "C2-01",
@@ -266,7 +276,25 @@
     "branch_predictor": "AUX-13",
     "cache_side_channel": "AUX-13",
     "kpti_isolation": "AUX-13",
-    "retpoline_mitig": "AUX-13"
+    "retpoline_mitig": "AUX-13",
+    "use_method": "AUX-14",
+    "use_util": "AUX-14",
+    "use_sat": "AUX-14",
+    "use_err": "AUX-14",
+    "load_avg_metric": "DYN-16",
+    "state_uninterruptible_d": "DYN-16",
+    "runq_saturation": "DYN-16",
+    "mem_leak_rss": "DYN-17",
+    "iowait_bottleneck": "DYN-18",
+    "fd_exhaustion": "DYN-19",
+    "wchan_wait": "DYN-19",
+    "strace_ptrace": "AUX-15",
+    "perf_pmu": "AUX-15",
+    "flame_graph": "AUX-15",
+    "ebpf_verifier": "AUX-15",
+    "bpftrace_probe": "AUX-15",
+    "kprobe_tracepoint": "AUX-15",
+    "dmesg_ringbuf": "AUX-15"
   },
   "parentMap": {
     "LAY-02": "C1-01",
@@ -316,7 +344,13 @@
     "LAY-06": "C1-01",
     "C3-08": "LAY-06",
     "DYN-15": "LAY-06",
-    "AUX-13": "LAY-02"
+    "AUX-13": "LAY-02",
+    "AUX-14": "C2-01",
+    "DYN-16": "AUX-14",
+    "DYN-17": "AUX-14",
+    "DYN-18": "AUX-14",
+    "DYN-19": "AUX-14",
+    "AUX-15": "AUX-14"
   },
   "layerSets": {
     "LAY": [
