@@ -2,7 +2,7 @@
 
 OSTEP·공룡책의 운영체제 핵심 이론과 Linux 커널 실전 관측·장애 진단을 하나의 인터랙티브 아키텍처 지도로 학습하는 단일 파일 정적 웹 애플리케이션입니다.
 
-- **배포 사이트(예정)**: `https://hee10k.github.io/os-interactive-atlas/`
+- **배포 사이트**: https://hee10k.github.io/os-interactive-atlas/
 - **외부 의존성 0개**: 빌드(Python 3 표준 라이브러리 전용)와 런타임(단일 `index.html` 오프라인 실행) 모두 외부 라이브러리 없이 동작합니다.
 
 ## 구성 요약
