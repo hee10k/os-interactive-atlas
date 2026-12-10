@@ -15,7 +15,10 @@
       "label": "proc(5) · /proc/cpuinfo 및 /proc/meminfo 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man5/proc.5.html"
     },
-    "next": ["DYN-01", "C1-01"],
+    "next": [
+      "DYN-01",
+      "C1-01"
+    ],
     "quiz": {
       "question": "Linux에서 cat /proc/cpuinfo 명령을 실행했을 때 커널 내부에서 실제로 일어나는 동작은 무엇인가요?",
       "choices": [
@@ -43,7 +46,10 @@
       "label": "strace(1) · syscalls(2) 공식 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man1/strace.1.html"
     },
-    "next": ["DYN-02", "LAY-02"],
+    "next": [
+      "DYN-02",
+      "LAY-02"
+    ],
     "quiz": {
       "question": "strace로 프로그램 실행을 추적했을 때, 문자열 길이를 재는 strlen() 호출이 출력에 전혀 보이지 않는 이유는 무엇인가요?",
       "choices": [
@@ -68,7 +74,10 @@
       "label": "systemd 공식 문서 (bootup · systemd-analyze)",
       "url": "https://systemd.io/"
     },
-    "next": ["C3-01", "C2-01"],
+    "next": [
+      "C3-01",
+      "C2-01"
+    ],
     "quiz": {
       "question": "Docker 컨테이너 안에서 systemctl이나 systemd-analyze를 실행했을 때 흔히 오류가 발생하는 근본적인 이유는 무엇인가요?",
       "choices": [
@@ -96,7 +105,10 @@
       "label": "proc(5) · /proc/<pid>/status 및 fd 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man5/proc.5.html"
     },
-    "next": ["DYN-03", "C2-02"],
+    "next": [
+      "DYN-03",
+      "C2-02"
+    ],
     "quiz": {
       "question": "멀티스레드 프로세스(PID 4200, 워커 스레드 3개)에서 워커 스레드 중 하나의 /proc/4200/task/<tid>/status를 조회했을 때 나타나는 Pid와 Tgid 값의 관계로 가장 정확한 것은 무엇인가요?",
       "choices": [
@@ -124,7 +136,10 @@
       "label": "fork(2) · wait(2) 및 좀비·고아 프로세스 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man2/fork.2.html"
     },
-    "next": ["AUX-02", "DYN-05"],
+    "next": [
+      "AUX-02",
+      "DYN-05"
+    ],
     "quiz": {
       "question": "ps 출력에서 STAT이 Z(<defunct>)인 좀비 프로세스가 대량으로 발견되었을 때, 이를 제거하기 위해 운영자가 취해야 할 가장 올바른 조치는 무엇인가요?",
       "choices": [
@@ -148,7 +163,10 @@
       "label": "OSTEP · CPU Scheduling & MLFQ (7장~8장)",
       "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/"
     },
-    "next": ["C3-02", "DYN-04"],
+    "next": [
+      "C3-02",
+      "DYN-04"
+    ],
     "quiz": {
       "question": "긴 CPU 바운드 배치 작업과 짧은 대화형 API 요청이 섞여 들어올 때, MLFQ가 주기적 우선순위 부스트(Priority Boost)를 반드시 함께 적용하는 핵심 이유는 무엇인가요?",
       "choices": [
@@ -183,8 +201,14 @@
         }
       ],
       "rules": [
-        { "mismatchIndex": 0, "outputKey": "bad_policy" },
-        { "mismatchIndex": 1, "outputKey": "bad_quantum" }
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_policy"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_quantum"
+        }
       ],
       "outputs": {
         "ok": "[OK · 정상 스케줄링 복구]\n- 정책: MLFQ (10ms 짧은 타임 퀀텀 + 주기적 우선순위 부스트)\n- Batch-0(t=0ms)은 Q0에서 10ms 실행 후 하위 큐(Q1)로 강등됩니다.\n- API-1..4(각 5ms)는 상위 큐에서 선점 실행되어 평균 응답 지연 11.5ms, p99 24ms로 복구되었습니다.\n- 주기적 Priority Boost가 백그라운드 CPU 작업의 기아(Starvation)를 방지해 전체 배치 완료율도 100% 유지됩니다.",
@@ -210,7 +234,10 @@
       "label": "taskset(1) · nice(1) 및 sched(7) 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man1/taskset.1.html"
     },
-    "next": ["AUX-03", "DYN-04"],
+    "next": [
+      "AUX-03",
+      "DYN-04"
+    ],
     "quiz": {
       "question": "멀티코어 서버에서 두 CPU 집약 프로세스에 nice -n 0과 nice -n 19를 주었는데도 두 프로세스가 각각 다른 빈 코어에서 동시에 100% CPU를 사용하고 있습니다. 왜 nice 비율에 따른 CPU 제한이 걸리지 않았을까요?",
       "choices": [
@@ -238,7 +265,10 @@
       "label": "unix(7) · pipe(7) · shm_overview(7) 공식 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man7/unix.7.html"
     },
-    "next": ["DYN-07", "C2-03"],
+    "next": [
+      "DYN-07",
+      "C2-03"
+    ],
     "quiz": {
       "question": "같은 호스트의 두 프로세스가 대용량 데이터를 주고받기 위해 /dev/shm 기반 공유 메모리(mmap)를 선택했을 때, 파이프나 유닉스 도메인 소켓(AF_UNIX)과 달리 애플리케이션이 반드시 추가로 구현해야 하는 것은 무엇인가요?",
       "choices": [
@@ -262,7 +292,10 @@
       "label": "futex(2) · Linux Mutex/Futex 공식 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man2/futex.2.html"
     },
-    "next": ["AUX-05", "C3-03"],
+    "next": [
+      "AUX-05",
+      "C3-03"
+    ],
     "quiz": {
       "question": "경합 시 문맥 전환 비용(약 2µs)이 드는 Mutex(Futex) 대신 Spinlock이 오히려 더 빠른 경우와, 반대로 절대 Spinlock을 쓰면 안 되는 경우를 바르게 짝지은 것은 무엇인가요?",
       "choices": [
@@ -297,8 +330,14 @@
         }
       ],
       "rules": [
-        { "mismatchIndex": 0, "outputKey": "bad_lock" },
-        { "mismatchIndex": 1, "outputKey": "bad_singlecore" }
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_lock"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_singlecore"
+        }
       ],
       "outputs": {
         "ok": "[OK · Futex 슬립 전환으로 CPU 포화·단일코어 정지 해소]\n$ pidstat -u -w 1\n09:12:01  PID  %usr  %sys  %CPU  cswch/s  nvcswch/s  Command\n09:12:02 4120   6.4   1.1   7.5   1420.0       12.0  worker_futex\n\n- 무경합(99%) 구간: 유저 공간 CAS(0->1) Fast Path로 시스템 콜 0회 통과\n- 경합(15ms I/O) 및 1코어 환경: FUTEX_WAIT 커널 대기 큐 슬립(cswch/s 증가)으로 CPU를 비워 보유 스레드가 즉시 락을 해제하고 p99 지연이 정상화되었습니다.",
@@ -324,7 +363,11 @@
       "label": "Linux Kernel Lockdep · 교착 상태 검증 설계 문서",
       "url": "https://docs.kernel.org/locking/lockdep-design.html"
     },
-    "next": ["LAY-04", "C2-03", "AUX-04"],
+    "next": [
+      "LAY-04",
+      "C2-03",
+      "AUX-04"
+    ],
     "quiz": {
       "question": "두 스레드가 계좌 이체 도중 AB-BA 교착 상태에 빠졌을 때, 잠들기(sleep) 지연을 추가하는 방법 대신 전역 락 순서(Lock Ordering)를 강제해야 하는 가장 근본적인 이유는 무엇인가요?",
       "choices": [
@@ -359,8 +402,14 @@
         }
       ],
       "rules": [
-        { "mismatchIndex": 0, "outputKey": "bad_cond" },
-        { "mismatchIndex": 1, "outputKey": "bad_order" }
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_cond"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_order"
+        }
       ],
       "outputs": {
         "ok": "[OK · 순환 대기 차단 완료 (Global Lock Ordering DAG)]\n- Thread 1 (A->B): lock(min(A,B)=A) -> lock(max(A,B)=B)\n- Thread 2 (B->A): lock(min(B,A)=A) -> lock(max(B,A)=B)\n- 두 스레드 모두 항상 A -> B 순서로만 잠금을 요청하므로 Wait-For Graph에 역방향 간선이 사라집니다.\n- 교착 상태 0건, 계좌 잔액 불변식(A + B) 100% 보존 상태로 완료되었습니다.",
@@ -386,7 +435,10 @@
       "label": "proc_pid_maps(5) · 가상 주소 공간 매핑 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man5/proc_pid_maps.5.html"
     },
-    "next": ["DYN-08", "C3-04"],
+    "next": [
+      "DYN-08",
+      "C3-04"
+    ],
     "quiz": {
       "question": "/proc/<pid>/maps에서 같은 실행 파일(/usr/bin/dash)이 r--p, r-xp, rw-p 등 여러 개의 연속되지 않은 가상 주소 구간으로 나뉘어 매핑되는 가장 주된 이유는 무엇인가요?",
       "choices": [
@@ -414,7 +466,10 @@
       "label": "vmstat(8) · 가상 메모리·페이징 통계 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
     },
-    "next": ["AUX-08", "DYN-09"],
+    "next": [
+      "AUX-08",
+      "DYN-09"
+    ],
     "quiz": {
       "question": "/usr/bin/time -v 출력에서 Minor page faults는 16,500회인데 Major page faults는 0회로 기록되었습니다. 이 프로세스의 페이지 폴트 특성으로 가장 정확한 설명은 무엇인가요?",
       "choices": [
@@ -438,7 +493,10 @@
       "label": "Linux 커널 Multi-Gen LRU(MGLRU) 공식 문서",
       "url": "https://docs.kernel.org/admin-guide/mm/multigen_lru.html"
     },
-    "next": ["C3-05", "DYN-10"],
+    "next": [
+      "C3-05",
+      "DYN-10"
+    ],
     "quiz": {
       "question": "운영 서버에서 스래싱(Thrashing)이 시작되었을 때, 단순히 FIFO 교체를 쓰거나 스왑 파티션 용량만 2배로 늘리는 조치가 근본 해결책이 되지 못하는 핵심 이유는 무엇인가요?",
       "choices": [
@@ -473,8 +531,14 @@
         }
       ],
       "rules": [
-        { "mismatchIndex": 0, "outputKey": "bad_diag" },
-        { "mismatchIndex": 1, "outputKey": "bad_fix" }
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_diag"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_fix"
+        }
       ],
       "outputs": {
         "ok": "[OK · 스래싱 해소 및 페이지 교체 안정화]\n$ vmstat 1\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 3  0  12040 842000  92100 3420000    0    0   120   180  980 1420 68  6 25  1  0\n\n- 원인 확정: 동시 Working Set > 물리 RAM으로 인한 스래싱 + FIFO의 Belady 이상/스캔 오염\n- 조치 결과: Active/Inactive LRU(MGLRU)가 1회성 순차 스캔 페이지를 Inactive 리스트에서 조기 회수해 핫 페이지를 보존하고, Working Set 제어/RAM 증설로 si/so=0, CPU %us 68%로 회복되었습니다.",
@@ -497,7 +561,10 @@
       "label": "free(1) · 메모리 및 /proc/meminfo 해석 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man1/free.1.html"
     },
-    "next": ["DYN-10", "C2-04"],
+    "next": [
+      "DYN-10",
+      "C2-04"
+    ],
     "quiz": {
       "question": "운영 중인 Linux 서버에서 free -h를 실행했더니 total 16Gi, used 14Gi, free 400Mi, buff/cache 11Gi, available 10.5Gi로 나타났습니다. 가장 정확한 상태 해석은 무엇인가요?",
       "choices": [
@@ -522,7 +589,10 @@
       "label": "Linux 커널 메모리 관리 · OOM Killer 공식 문서",
       "url": "https://docs.kernel.org/admin-guide/mm/concepts.html"
     },
-    "next": ["C3-06", "C2-05"],
+    "next": [
+      "C3-06",
+      "C2-05"
+    ],
     "quiz": {
       "question": "중요 데이터베이스 프로세스가 OOM Killer의 희생양이 되지 않도록 보호하면서, 메모리 누수가 의심되는 배치 워커가 먼저 정리되도록 우선순위를 조정할 때 사용하는 커널 인터페이스와 올바른 값 방향은 무엇인가요?",
       "choices": [
@@ -550,7 +620,10 @@
       "label": "stat(1) · inode 및 링크 메타데이터 조회 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man1/stat.1.html"
     },
-    "next": ["DYN-12", "LAY-05"],
+    "next": [
+      "DYN-12",
+      "LAY-05"
+    ],
     "quiz": {
       "question": "서버에서 대용량 파일 /tmp/data.bin의 하드 링크 /tmp/data_backup.bin을 만든 뒤, 원본 /tmp/data.bin을 rm으로 삭제했습니다. 이때 /tmp/data_backup.bin과 디스크 데이터 블록의 상태는 어떻게 되나요?",
       "choices": [
@@ -575,7 +648,10 @@
       "label": "df(1) · 파일시스템 블록·inode 사용량 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man1/df.1.html"
     },
-    "next": ["AUX-09", "DYN-11"],
+    "next": [
+      "AUX-09",
+      "DYN-11"
+    ],
     "quiz": {
       "question": "앱이 write() 호출에 성공(0 이상 바이트 반환)한 직후, OS 커널이 비정상 전원 차단을 당했을 때 해당 데이터가 디스크 플래시에 아직 기록되지 않아 유실될 수 있는 핵심 이유는 무엇인가요?",
       "choices": [
@@ -599,7 +675,11 @@
       "label": "lsof(8) · 열린 파일 및 삭제된 링크(nlink=0) 추적 매뉴얼",
       "url": "https://man7.org/linux/man-pages/man8/lsof.8.html"
     },
-    "next": ["AUX-10", "C3-06"],
+    "next": [
+      "C3-07",
+      "AUX-10",
+      "C3-06"
+    ],
     "quiz": {
       "question": "df -h /data 결과 사용률이 35%로 여유가 충분한데도 새 파일을 만들 때마다 'No space left on device' 오류가 발생하고 있습니다. 가장 먼저 실행해야 할 진단 명령은 무엇인가요?",
       "choices": [
@@ -634,8 +714,14 @@
         }
       ],
       "rules": [
-        { "mismatchIndex": 0, "outputKey": "bad_cause" },
-        { "mismatchIndex": 1, "outputKey": "bad_action" }
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_cause"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_action"
+        }
       ],
       "outputs": {
         "ok": "[OK · 삭제된 열린 파일 41.8GB 블록 회수 및 재발 방지 완료]\n$ : > /proc/4210/fd/4   # (또는 java PID 4210 롤링 재시작)\n$ df -h /var\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2   50G  8.2G   41.8G 17% /var\n\n- 원인 확정: NLINK=0이지만 java(PID 4210, FD 4)의 i_count > 0 참조가 남아 블록 41.8GB가 잠겨 있었습니다.\n- 조치 결과: FD 4 정리 또는 프로세스 재시작으로 블록이 즉시 반환되어 Use%가 17%로 복구되었고, logrotate 설정으로 동일 장애를 차단했습니다.",
@@ -643,6 +729,384 @@
         "bad_action": "[FAIL · 잘못된 복구 시도 (무효 작업 또는 파일시스템 손상 위험)]\n- 원인: 이미 unlink된 경로를 다시 rm -rf해도 파일이 존재하지 않아 아무 공간도 돌아오지 않으며, 마운트된 읽기/쓰기 루트 파티션에 fsck -y를 강제 실행하면 심각한 메타데이터 손상을 유발할 수 있습니다.\n- 해결: lsof +L1로 확인한 java 프로세스를 재시작하거나 /proc/<pid>/fd/<n>을 truncate(: > ...)해 블록을 안전하게 회수하세요.",
         "bad": "[FAIL · ENOSPC 원인 및 복구 조치 불일치]\n- lsof +L1의 NLINK=0 삭제된 열린 파일 원인과 안전한 FD/프로세스 회수 조치를 함께 선택해야 복구됩니다."
       }
+    }
+  },
+  {
+    "view": "C3-07",
+    "title": "실습 15: ss -lntp와 ulimit -n으로 FD 한도 · 소켓 백로그 큐 관측",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (iproute2의 ss와 python3을 사용합니다.)",
+    "task": "현재 프로세스의 열린 파일 디스크립터(FD) 상한(ulimit -n, /proc/$$/limits)과 커널 소켓 백로그 상한(net.core.somaxconn)을 조회합니다. 이어 socket_queue_demo.py를 실행해 작은 backlog(2)로 루프백 TCP 리스너를 띄우고 accept() 호출 전 상태에서 ss -lntp의 Recv-Q/Send-Q와 ss -antp 상태를 관측한 뒤 정상 정리합니다.",
+    "success": "ulimit -n과 /proc/$$/limits의 Max open files 값을 확인하고, ss -lntp에서 LISTEN 소켓의 Recv-Q(대기 중인 완료 연결 수)와 Send-Q(백로그 상한) 의미를 구분해 설명할 수 있으면 완료입니다.",
+    "files": {
+      "socket_queue_demo.py": "#!/usr/bin/env python3\nimport os\nimport resource\nimport shutil\nimport socket\nimport subprocess\nimport sys\nimport time\n\n\ndef read_nofile_limit() -> str:\n    if os.path.exists(\"/proc/self/limits\"):\n        with open(\"/proc/self/limits\", encoding=\"utf-8\") as f:\n            for line in f:\n                if line.startswith(\"Max open files\"):\n                    return line.strip()\n    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)\n    return f\"RLIMIT_NOFILE soft={soft}, hard={hard}\"\n\n\ndef run_ss(args: list[str], port: int) -> None:\n    if not shutil.which(\"ss\"):\n        print(f\"[info] 'ss' command not found; skipping ss {' '.join(args)}\")\n        return\n    res = subprocess.run([\"ss\", *args], capture_output=True, text=True, check=False)\n    lines = [\n        line for line in res.stdout.splitlines()\n        if line.startswith(\"State\") or line.startswith(\"Netid\") or f\":{port}\" in line\n    ]\n    print(f\"=== ss {' '.join(args)} (port={port}) ===\")\n    print(\"\\n\".join(lines) if lines else \"(no matching socket lines)\")\n\n\ndef main() -> None:\n    hold = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0\n    print(\"=== 1) Process FD Limit ===\")\n    print(read_nofile_limit())\n\n    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n    clients: list[socket.socket] = []\n    accepted: list[socket.socket] = []\n    try:\n        srv.bind((\"127.0.0.1\", 0))\n        port = srv.getsockname()[1]\n        # backlog=2 limits pending completed connections in the Accept queue\n        srv.listen(2)\n        print(f\"\\n=== 2) Listening on 127.0.0.1:{port} (backlog=2, PID={os.getpid()}) ===\")\n\n        for _ in range(2):\n            c = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n            c.settimeout(1.0)\n            c.connect((\"127.0.0.1\", port))\n            clients.append(c)\n\n        # Before accept(): completed 3-way handshakes sit in LISTEN Recv-Q\n        run_ss([\"-lntp\"], port)\n        run_ss([\"-antp\"], port)\n\n        if hold > 0:\n            print(f\"\\nHolding queued sockets for {hold:.1f}s for manual ss inspection...\", flush=True)\n            time.sleep(hold)\n\n        while True:\n            srv.settimeout(0.05)\n            try:\n                conn, addr = srv.accept()\n                accepted.append(conn)\n                print(f\"Accepted client from {addr[0]}:{addr[1]}\")\n            except TimeoutError:\n                break\n    finally:\n        for s in [*accepted, *clients, srv]:\n            try:\n                s.close()\n            except OSError:\n                pass\n\n\nif __name__ == \"__main__\":\n    main()"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 iproute2(ss)와 python3 설치 (최초 1회)\napt-get update && apt-get install -y iproute2 python3\n\n# 1) 현재 셸의 FD 상한과 커널 소켓 백로그 상한 확인\nulimit -n\ngrep 'Max open files' /proc/$$/limits\nsysctl net.core.somaxconn net.ipv4.tcp_max_syn_backlog 2>/dev/null || cat /proc/sys/net/core/somaxconn\n\n# 2) 루프백 리스너(backlog=2) 실행 후 FD 한도 및 ss -lntp / ss -antp 관측\npython3 socket_queue_demo.py\n\n# 3) 15초 유지 모드로 실행하고 별도 ss 명령으로 Recv-Q / Send-Q 직접 확인\npython3 socket_queue_demo.py 15 &\nDEMO_PID=$!\nsleep 1\nss -lntp | grep python3\nss -antp | grep 127.0.0.1\nwait \"$DEMO_PID\"",
+    "answer": "네트워크 소켓 역시 프로세스의 FD 테이블(files_struct)을 차지하는 파일 디스크립터이므로, ulimit -n(Max open files)이 작으면 대량 동시 연결 수락 시 accept4()가 EMFILE(-1)로 실패합니다. 한편 ss -lntp에서 LISTEN 상태 소켓의 Send-Q 열은 커널이 적용한 실제 Accept 큐 상한 min(backlog, net.core.somaxconn)을 뜻하고, Recv-Q 열은 3-way 핸드셰이크를 마치고 앱의 accept() 호출을 기다리며 Accept 큐에 쌓여 있는 완료 연결 수입니다. socket_queue_demo.py가 accept()를 호출하기 전에는 Recv-Q가 2로 올라갔다가, accept()와 close()를 수행하면 큐가 깨끗이 비워집니다.",
+    "docs": {
+      "label": "ss(8) · 소켓 상태 및 LISTEN Recv-Q/Send-Q 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man8/ss.8.html"
+    },
+    "next": [
+      "C2-07",
+      "DYN-14"
+    ],
+    "quiz": {
+      "question": "ss -lntp 출력에서 LISTEN 상태 소켓의 Recv-Q와 Send-Q 열이 각각 의미하는 바를 가장 정확하게 설명한 것은 무엇인가요?",
+      "choices": [
+        "Recv-Q는 accept()를 기다리며 Accept 큐에 쌓여 있는 완료된 연결 수이고, Send-Q는 min(listen backlog, somaxconn) 상한이다",
+        "Recv-Q는 아직 3-way 핸드셰이크를 시작하지 않은 DNS 질의 수이고, Send-Q는 NIC 하드웨어 링 버퍼의 남은 바이트 크기다",
+        "Recv-Q는 애플리케이션이 send()로 커널에 넘긴 미전송 바이트 수이고, Send-Q는 현재 프로세스가 연 전체 FD 개수(ulimit -n)다"
+      ],
+      "answer": 0,
+      "why": "ESTABLISHED 소켓에서는 Recv-Q/Send-Q가 바이트 단위 버퍼 적체량을 뜻하지만, LISTEN 소켓에서는 Recv-Q가 현재 수락 대기 중인 완료 연결 개수, Send-Q가 허용된 최대 Accept 백로그 크기(min(backlog, somaxconn))를 나타냅니다."
+    }
+  },
+  {
+    "view": "C2-07",
+    "title": "실습 16: chmod · getcap · 최소 권한과 seccomp 필터 검증",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (libcap2-bin 패키지의 getcap/capsh와 find를 사용합니다.)",
+    "task": "/proc/self/status에서 현재 프로세스의 CapEff·CapBnd·NoNewPrivs·Seccomp 필드를 읽어 커널이 적용 중인 특권 비트마스크와 시스템 콜 필터 상태를 확인합니다. 이어 find로 SUID 바이너리 목록을 점검하고, getcap으로 확인하는 cap_net_bind_service 최소 특권이 전통 SUID(euid=0) 모델과 어떻게 다른지 검증합니다.",
+    "success": "/proc/self/status에서 CapEff/CapBnd 16진수 마스크와 Seccomp 모드(0: 비활성, 2: BPF 필터)를 해석하고, SUID 바이너리와 getcap 기반 최소 Capability 부여의 보안 차이를 설명할 수 있으면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 libcap2-bin(getcap, capsh) 설치 (최초 1회)\napt-get update && apt-get install -y libcap2-bin\n\n# 1) 현재 프로세스의 UID·GID·Capabilities·NoNewPrivs·Seccomp 필터 상태 조회\ngrep -E '^(Uid|Gid|CapInh|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs|Seccomp):' /proc/self/status\ncapsh --print | head -n 12\n\n# 2) 전통 SUID(Set-UID, mode 4000) 바이너리 탐색 및 chmod 권한 비트 확인\nfind /usr/bin -perm -4000 -ls 2>/dev/null | head -n 15\n\n# 3) 파일 단위 Linux Capabilities(getcap) 부여 바이너리 확인\ngetcap /usr/bin/* /bin/* 2>/dev/null\n\n# 4) 최소 특권 실험: 일반 파일에 cap_net_bind_service만 부여할 때와 SUID 차이 확인\ntouch /tmp/cap_demo_bin && chmod 0755 /tmp/cap_demo_bin\nsetcap cap_net_bind_service=+ep /tmp/cap_demo_bin 2>/dev/null || echo \"컨테이너에서 CAP_SETFCAP이 제한된 경우 호스트/VM에서 확인합니다.\"\ngetcap /tmp/cap_demo_bin\nrm -f /tmp/cap_demo_bin",
+    "answer": "전통적인 chmod u+s(SUID, 4755)를 걸면 실행 파일 하나에 취약점이 있을 때 공격자가 즉시 euid=0 전권 root를 얻어 시스템 전체를 장악할 수 있습니다. 반면 getcap으로 확인하는 Linux Capabilities는 root 특권을 수십 개 비트로 쪼개어, 80번 포트를 열어야 하는 서버에 cap_net_bind_service만 부여하고 파일 삭제·모듈 적재 같은 나머지 특권은 CapEff에서 모두 제거합니다. 여기에 컨테이너 런타임 등이 /proc/self/status의 Seccomp: 2(seccomp-bpf 필터)와 NoNewPrivs: 1을 함께 걸어 두면, 불필요한 시스템 콜 진입 자체를 차단하고 SUID 바이너리를 통한 권한 상승까지 원천 봉쇄합니다.",
+    "docs": {
+      "label": "capabilities(7) · Linux 세분화 특권 및 권한 경계 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man7/capabilities.7.html"
+    },
+    "next": [
+      "C3-08",
+      "LAY-06"
+    ],
+    "quiz": {
+      "question": "웹 서버 바이너리가 80·443 포트만 열면 되는데 SUID root 비트(chmod u+s) 대신 cap_net_bind_service Capability와 seccomp-bpf 필터를 함께 적용해야 하는 핵심 이유는 무엇인가요?",
+      "choices": [
+        "SUID 비트는 1024 미만 포트 바인딩을 차단하므로 80 포트를 열 수 없고, seccomp 필터는 파일 권한 비트(rwx)를 대체하기 때문이다",
+        "SUID는 프로세스 전체를 euid=0 전권 root로 올려 침해 시 피해가 커지지만, Capabilities는 1024 미만 포트 특권만 주고 seccomp-bpf는 불필요한 시스템 콜까지 차단하기 때문이다",
+        "getcap으로 부여한 Capability는 커널 Ring 0 모드 전환 없이 실행되므로 VFS와 DAC 검사를 모두 우회해 성능이 빨라지기 때문이다"
+      ],
+      "answer": 1,
+      "why": "최소 권한 원칙에 따라 SUID로 전권 root를 주는 대신 cap_net_bind_service처럼 필요한 특권 비트만 남기고, seccomp-bpf 화이트리스트로 앱이 쓰지 않는 위험한 시스템 콜 호출까지 막아야 침해 시 피해 반경을 최소화할 수 있습니다."
+    }
+  },
+  {
+    "view": "C3-08",
+    "title": "실습 17: unshare와 /sys/fs/cgroup으로 컨테이너 격리 원리 직접 체험",
+    "env": "커널·VM",
+    "start": "Linux 호스트 또는 특권이 허용된 Linux VM 터미널이 열려 있습니다. (일반 Docker 컨테이너 내부는 보안상 새 네임스페이스·cgroup 생성이 차단될 수 있습니다.)",
+    "task": "unshare 명령으로 독립된 PID·UTS·Mount 네임스페이스를 직접 만들어 내부에서 새 셸이 PID 1로 보이고 호스트명도 분리되는 과정을 체험합니다. 이어 /sys/fs/cgroup의 cgroup v2 컨트롤러와 cpu.max·memory.max·pids.max 파일, 그리고 OverlayFS 계층 마운트 구문을 확인합니다.",
+    "success": "unshare --fork --pid --uts --mount-proc 실행 내부에서 $$가 1이고 ps -ef에 격리된 프로세스만 보임을 확인했으며, /sys/fs/cgroup/cgroup.controllers와 자원 상한 파일 구조를 읽었으면 완료입니다.",
+    "commands": "# 1) PID · UTS · Mount 네임스페이스를 직접 분리해 PID 1과 호스트명 격리 체험\nunshare --fork --pid --uts --mount-proc bash -c 'hostname atlas-isolated && echo \"hostname=$(hostname), inner_pid=$$\" && ps -ef'\n\n# 2) 호스트 이름이 바뀌지 않았는지 확인\nhostname\n\n# 3) cgroup v2 활성 컨트롤러 및 CPU · 메모리 · PID 제한 파일 확인\ncat /sys/fs/cgroup/cgroup.controllers\nls -la /sys/fs/cgroup/ | head -n 20\nfind /sys/fs/cgroup -maxdepth 3 \\( -name 'cpu.max' -o -name 'memory.max' -o -name 'pids.max' \\) 2>/dev/null | head -n 12\n\n# 4) (참고) OverlayFS lowerdir/upperdir 통합 마운트 구문 및 현재 overlay 마운트 조회\n# mount -t overlay overlay -o lowerdir=/tmp/ovl/lower,upperdir=/tmp/ovl/upper,workdir=/tmp/ovl/work /tmp/ovl/merged\nmount | grep overlay | head -n 5",
+    "answer": "컨테이너는 하이퍼바이저가 만든 별도 게스트 커널이 아니라 호스트 커널 위에서 실행되는 일반 프로세스입니다. unshare --fork --pid --uts --mount-proc을 실행하면 커널이 새 PID·UTS·Mount 네임스페이스를 할당하고 새 /proc을 마운트해 내부 첫 프로세스가 PID 1과 독립 호스트명을 갖게 됩니다. 동시에 /sys/fs/cgroup 계층의 cpu.max(대역폭 quota), memory.max(메모리 상한), pids.max(fork 폭탄 차단) 파일이 cgroup v2로 자원을 제한하며, OverlayFS가 읽기 전용 이미지(lowerdir)와 쓰기 계층(upperdir)을 하나의 루트(merged)로 겹쳐 보여 줍니다.",
+    "docs": {
+      "label": "unshare(1) · 네임스페이스 분리 실행 공식 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/unshare.1.html"
+    },
+    "next": [
+      "AUX-14",
+      "DYN-15"
+    ],
+    "quiz": {
+      "question": "unshare --fork --pid --mount-proc으로 새 PID 네임스페이스를 만들고 내부에서 ps -ef를 실행했을 때, 호스트의 다른 프로세스가 보이지 않고 첫 프로세스가 PID 1로 나타나는 이유는 무엇인가요?",
+      "choices": [
+        "unshare가 별도의 하이퍼바이저 VM과 게스트 커널을 부팅해 완전히 새로운 procfs 메모리 테이블을 초기화하기 때문이다",
+        "cgroup v2의 pids.max 파일이 호스트 프로세스의 PID 번호를 자동으로 1번부터 다시 매핑해 숨겨 주기 때문이다",
+        "PID 네임스페이스가 프로세스 ID 시야를 격리하고, --mount-proc이 새 네임스페이스 기준으로 /proc을 다시 마운트해 내부 프로세스만 노출하기 때문이다"
+      ],
+      "answer": 2,
+      "why": "PID 네임스페이스를 새로 만들어도 호스트의 /proc 마운트를 그대로 보면 호스트 PID 목록이 그대로 보입니다. --mount-proc 옵션으로 새 Mount 네임스페이스에 /proc을 다시 마운트해야 현재 PID 네임스페이스 소속 프로세스만 PID 1부터 보입니다."
+    }
+  },
+  {
+    "view": "AUX-14",
+    "title": "실습 18: 60초 Linux 1차 병목 점검 루틴 (USE 방법론 실습)",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 셸이 열려 있습니다.",
+    "task": "Brendan Gregg의 60초 Linux 성능 체크리스트를 안전하게 순차 실행하는 use_60s_check.sh 스크립트를 실행하고, uptime·dmesg·vmstat·mpstat·free·df -h/df -i·ss -s 출력을 USE 방법론의 Utilization(사용률)·Saturation(포화도)·Errors(오류) 3축에 매핑해 1차 병목 후보를 좁혀 봅니다.",
+    "success": "use_60s_check.sh를 실행해 8개 점검 섹션의 출력을 확인하고, 각 명령이 USE 3축 중 어떤 지표(예: vmstat r/si/so는 포화도, dmesg는 오류)를 대변하는지 구분해 설명할 수 있으면 완료입니다.",
+    "files": {
+      "use_60s_check.sh": "#!/bin/sh\nset -u\n\nrun_or_skip() {\n  label=\"$1\"\n  cmd=\"$2\"\n  shift 2\n  echo \"=== $label ===\"\n  if command -v \"$cmd\" >/dev/null 2>&1; then\n    \"$@\" || true\n  else\n    echo \"[skip] '$cmd' 명령이 설치되어 있지 않습니다.\"\n  fi\n  echo \"\"\n}\n\necho \"=== 1) Load Average (uptime) ===\"\nuptime || true\necho \"\"\n\necho \"=== 2) Kernel Ring Buffer (dmesg -T | tail -n 10) ===\"\nif command -v dmesg >/dev/null 2>&1; then\n  if dmesg -T >/dev/null 2>&1; then\n    dmesg -T | tail -n 10\n  elif dmesg >/dev/null 2>&1; then\n    dmesg | tail -n 10\n  else\n    echo \"[skip] 컨테이너·권한 제한으로 dmesg 조회가 차단되었습니다.\"\n  fi\nelse\n  echo \"[skip] 'dmesg' 명령을 찾을 수 없습니다.\"\nfi\necho \"\"\n\nrun_or_skip \"3) Run Queue / IO Wait / Swap (vmstat 1 3)\" vmstat vmstat 1 3\nrun_or_skip \"4) Per-CPU Utilization (mpstat -P ALL 1 2)\" mpstat mpstat -P ALL 1 2\nrun_or_skip \"5) Memory & Page Cache (free -h)\" free free -h\nrun_or_skip \"6) Disk Space (df -h)\" df df -h\nrun_or_skip \"7) Disk Inodes (df -i)\" df df -i\nrun_or_skip \"8) Socket Summary (ss -s)\" ss ss -s"
+    },
+    "commands": "# 0) Ubuntu 컨테이너인 경우 권장 관측 도구 일괄 설치 (최초 1회)\napt-get update && apt-get install -y procps sysstat iproute2 util-linux\n\n# 1) Brendan Gregg 60초 USE 1차 점검 스크립트 실행 (미설치 도구는 자동 건너뜀)\nsh use_60s_check.sh\n\n# 2) 개별 명령 직접 실행으로 지표 변화 추이 확인\nuptime\ndmesg -T 2>/dev/null | tail -n 10\nvmstat 1 3\nmpstat -P ALL 1 2\nfree -h\ndf -h && df -i\nss -s",
+    "answer": "장애 상황에서 처음부터 strace나 perf를 붙이기 전에 60초 체크리스트로 전체 자원(CPU, RAM, 스토리지, 네트워크)의 USE 지표를 훑으면 엉뚱한 계층을 파는 실수를 막을 수 있습니다. uptime과 vmstat 1은 CPU 실행 큐(r), 디스크 대기(b), 스왑 포화(si/so)를 한눈에 분리하고, dmesg -T는 OOM Killer나 하드웨어 오류(Errors)를 즉시 드러냅니다. 이어 mpstat -P ALL은 코어 편중(Utilization)을, free -h는 available 여유를, df -h와 df -i는 블록·inode 고갈을, ss -s는 소켓 상태 폭증을 1분 안에 판별하게 해 줍니다.",
+    "docs": {
+      "label": "Brendan Gregg · USE Method 공식 성능 점검 가이드",
+      "url": "https://www.brendangregg.com/usemethod.html"
+    },
+    "next": [
+      "DYN-16",
+      "AUX-15"
+    ],
+    "quiz": {
+      "question": "Brendan Gregg의 USE 방법론을 모든 시스템 자원(CPU, 메모리, 디스크, 네트워크)에 적용할 때 점검하는 세 가지 핵심 지표 축을 바르게 짝지은 것은 무엇인가요?",
+      "choices": [
+        "Utilization(사용률), Saturation(포화도 및 대기열 길이), Errors(오류 발생 횟수)",
+        "Uptime(가동 시간), Syscall(시스템 콜 빈도), Encryption(TLS 암호화 강도)",
+        "Usermode(유저 모드 비율), Swap(스왑 파티션 크기), Entropy(난수 풀 잔량)"
+      ],
+      "answer": 0,
+      "why": "USE 방법론은 모든 자원에 대해 사용률(Utilization), 처리량을 넘긴 대기열 적체(Saturation), 실패·드롭·하드웨어 경고(Errors) 세 가지를 체계적으로 확인하는 진단 프레임워크입니다."
+    }
+  },
+  {
+    "view": "DYN-16",
+    "title": "실습 19 + 시뮬레이터 6: Load Average 급증 원인 (CPU 바운드 vs I/O Wait D 상태 vs Run Queue 포화) 판별",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너 터미널과 함께, 4코어 서버에서 Load Average가 18.40까지 치솟은 장애 모의 시뮬레이터가 열려 있습니다.",
+    "task": "1) 로컬/컨테이너 셸에서 uptime·vmstat·mpstat·pidstat·ps wchan 명령으로 실행 대기(r)와 Uninterruptible Sleep(D 상태)을 구분해 조회합니다. 2) 아래 시뮬레이터에서 4코어 서버의 Load 18.40, r=1, b=16, %us=3%, %wa=83% 로그를 분석해 진짜 원인과 즉시 실행할 진단·조치 방향을 선택합니다.",
+    "success": "명령으로 현재 환경의 Load·runqueue·wchan을 조회하고, 시뮬레이터에서 D 상태 16개 합산 원인 및 iostat/pidstat -d 후속 진단을 선택해 실행 검증(모의)의 초록색 정상 판정(ok)을 확인하면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps, sysstat 설치 (최초 1회)\napt-get update && apt-get install -y procps sysstat\n\n# 1) Load Average와 Run Queue(r) · Blocked(b) · CPU(%us/%sy/%wa) 분리 관측\nuptime\nvmstat 1 5\n\n# 2) 코어별 부하 편중 및 프로세스별 CPU 사용률 확인\nmpstat -P ALL 1 3\npidstat -u 1 3\n\n# 3) Uninterruptible Sleep(D) 상태 프로세스와 커널 대기 함수(wchan) 필터링\nps -eo pid,stat,wchan:24,comm | grep ' D' || echo \"현재 D 상태 프로세스가 없습니다.\"",
+    "answer": "다른 Unix 계열과 달리 Linux 커널의 Load Average는 CPU 실행 대기(R) 프로세스뿐만 아니라 디스크·NFS 같은 비인터럽트 I/O 완료를 기다리는 D 상태(Uninterruptible Sleep) 프로세스 수까지 함께 합산합니다. 따라서 4코어 서버에서 Load가 18.40인데 vmstat에서 r=1, %us=3%이고 b=16, %wa=83%에 ps wchan이 io_schedule(D)이라면 CPU 연산 부족이 아니라 스토리지 응답 지연 병목입니다. 이때 CPU를 증설하거나 D 상태 프로세스에 kill -9를 날려서는 해결되지 않으며, iostat -xz 1과 pidstat -d 1로 디스크 await·%util 포화와 I/O 주범 프로세스를 특정해 스토리지 병목을 풀어야 합니다.",
+    "docs": {
+      "label": "vmstat(8) · 실행 큐(r) · 대기(b) · CPU 시간 분포 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+    },
+    "next": [
+      "DYN-17",
+      "AUX-14"
+    ],
+    "quiz": {
+      "question": "4코어 Linux 서버의 uptime에서 Load Average가 18.40으로 치솟았는데, vmstat 1에서 r=1, b=16, %wa=83%로 나타났습니다. 이 수치가 의미하는 바는 무엇인가요?",
+      "choices": [
+        "4개 CPU 코어가 모두 유저 공간 무한 루프 연산으로 100% 포화되어 스레드 18개가 런큐에 줄 서 있다",
+        "CPU 실행 대기열(r=1)은 여유롭지만, 디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개가 Load에 합산되었다",
+        "타이머 인터럽트 주기가 고장 나 Load Average가 실제 값보다 16배 부풀려져 계산되고 있다"
+      ],
+      "answer": 1,
+      "why": "Linux의 Load Average에는 실행 가능(R) 상태뿐 아니라 디스크·NFS I/O를 기다리며 잠든 D 상태(vmstat의 b 열)까지 포함됩니다. r=1이고 b=16, %wa=83%라면 전형적인 스토리지 I/O 병목입니다."
+    },
+    "sim": {
+      "prompt": "4-vCPU 운영 서버의 uptime, vmstat 1, ps wchan 출력 로그를 보고 Load Average 급증의 진짜 원인과 다음 진단·조치 방향을 선택하세요.",
+      "broken": "[4-vCPU Linux Server Incident]\n$ uptime\n 14:22:08 up 42 days, 18:10,  2 users,  load average: 18.40, 16.10, 12.80\n\n$ vmstat 1\nprocs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 1 16      0 942100 112000 3180400   0    0  8420 49200 1820 2410  3  2 12 83  0\n\n$ ps -eo pid,stat,wchan:20,comm | grep ' D' | head -n 5\n 4102 D    io_schedule          batch-ingestor\n 4103 D    io_schedule          batch-ingestor\n ... (total 16 workers in D state)",
+      "fields": [
+        {
+          "label": "4코어 서버에서 Load 18.40인데 CPU %us는 3%뿐인 진짜 원인",
+          "options": [
+            "애플리케이션 무한 루프로 CPU 연산 코어가 100% 포화됨",
+            "디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개가 Load에 합산됨",
+            "타이머 인터럽트 주기가 고장 나 uptime 계산이 잘못됨"
+          ],
+          "correct": "디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개가 Load에 합산됨"
+        },
+        {
+          "label": "다음으로 즉시 실행해야 할 핵심 진단 명령과 조치 방향",
+          "options": [
+            "CPU 코어만 2배 증설하고 perf top으로 유저 함수만 프로파일링한다",
+            "iostat -xz 1과 pidstat -d 1로 디스크 await·%util 포화와 I/O 주범 프로세스를 확인해 스토리지 병목을 해소한다",
+            "모든 D 상태 프로세스에 kill -9를 반복 전송해 즉시 종료한다"
+          ],
+          "correct": "iostat -xz 1과 pidstat -d 1로 디스크 await·%util 포화와 I/O 주범 프로세스를 확인해 스토리지 병목을 해소한다"
+        }
+      ],
+      "rules": [
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_cause"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_action"
+        }
+      ],
+      "outputs": {
+        "ok": "[OK · I/O Wait(D 상태) 기반 Load 급증 원인 판별 및 스토리지 추적 완료]\n$ iostat -xz 1\nDevice  r/s    w/s    rkB/s    wkB/s  await  aqu-sz  %util\nnvme0n1 110.0  420.0  8420.0  49200.0 184.20   15.80  99.80\n\n- 원인 확정: Run Queue(r=1)는 여유롭지만 16개 워커가 io_schedule(D 상태)에서 대기해 Load 18.40이 발생했습니다.\n- 조치 결과: iostat -xz 1과 pidstat -d 1로 batch-ingestor의 과도한 동기 쓰기를 특정해 배치 크기·io.max를 제한하자 Load Average가 1.40으로 정상 복구되었습니다.",
+        "bad_cause": "[FAIL · Load Average 해석 오류 (CPU 연산 포화가 아님)]\n- 관측: vmstat에서 CPU 실행 대기열 r=1, %us=3%이고 %id(유휴+대기)가 남아 있는 반면 b=16, %wa=83%입니다.\n- 핵심 단서: Linux는 R 상태뿐 아니라 디스크 I/O 대기 중인 D 상태(io_schedule) 16개도 Load에 더합니다.\n- 해결: 원인을 '디스크·스토리지 I/O 완료를 기다리는 Uninterruptible Sleep(D) 상태 프로세스 16개 합산'으로 선택하세요.",
+        "bad_action": "[FAIL · 잘못된 대응 방향 (CPU 증설 무효 또는 D 상태 kill -9 불가)]\n- 원인: I/O 대기 중에는 CPU 코어를 2배 늘려도 디스크 await가 줄지 않으며, D 상태(Uninterruptible) 프로세스는 커널 I/O가 끝나기 전까지 SIGKILL(kill -9)을 전달해도 즉시 죽지 않습니다.\n- 해결: iostat -xz 1과 pidstat -d 1로 디스크 포화와 I/O 주범 프로세스를 확인해 스토리지 병목을 해소하세요.",
+        "bad": "[FAIL · Load 급증 원인 및 진단 조치 불일치]\n- D 상태 16개 합산 원인과 iostat -xz 1 + pidstat -d 1 기반 스토리지 병목 추적을 함께 선택해야 합니다."
+      }
+    }
+  },
+  {
+    "view": "DYN-17",
+    "title": "실습 20 + 시뮬레이터 7: 페이지 캐시 정상 사용 vs 실제 메모리 누수 · 스래싱 판별",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너 셸과 함께, 두 대의 16GB 서버 메모리 지표를 비교 판별하는 브라우저 모의 시뮬레이터가 열려 있습니다.",
+    "task": "1) free -h, vmstat 1 5, ps aux --sort=-rss, /proc/<pid>/smaps_rollup, dmesg OOM 검색으로 실제 여유 메모리와 익명 RSS 추세를 읽는 법을 확인합니다. 2) 아래 시뮬레이터에서 Server A(free 310M, available 13.1G)와 Server B(available 420M, si/so 폭주, api-worker RSS 증가)를 정확히 비교 판별하고 안전한 격리 조치를 선택합니다.",
+    "success": "실행 명령으로 현재 환경의 available·Anonymous 메모리 항목을 확인하고, 시뮬레이터에서 Server A 정상 vs Server B 누수·스래싱 판별과 안전한 격리·롤링 재시작 조치를 선택해 초록색 판정(ok)을 확인하면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps 설치 (free, vmstat, ps 제공, 최초 1회)\napt-get update && apt-get install -y procps\n\n# 1) free -h의 available 열과 vmstat의 스왑 si/so 동시 점검\nfree -h\nvmstat 1 5\n\n# 2) RSS 상위 프로세스 및 익명(Anonymous) 메모리 점유 확인\nps aux --sort=-rss | head -n 10\ncat /proc/$$/smaps_rollup\n\n# 3) 과거 OOM Killer 발동 로그 확인 (호스트/VM 권한 환경)\ndmesg -T 2>/dev/null | grep -iE 'oom|out of memory|killed process' | tail -n 15",
+    "answer": "Linux 커널은 놀고 있는 RAM에 파일 페이지 캐시(buff/cache)를 적극적으로 채워 디스크 읽기를 가속하며, 새 앱이 메모리를 요구하면 이 캐시를 즉시 회수해 내어 줍니다. 따라서 Server A처럼 free가 310M뿐이더라도 available이 13.1G이고 si/so=0이면 아주 건강한 정상 상태입니다. 반대로 Server B는 available이 420M까지 고갈되고 스왑 인·아웃(si=9400, so=11200)이 폭주하며 api-worker RSS가 매분 120MB씩 치솟고 있으므로 명백한 메모리 누수 및 스래싱 장애입니다. drop_caches는 임시 캐시만 날려 디스크 읽기 성능을 떨어뜨릴 뿐 익명 힙 누수를 해결하지 못하므로, pidstat -r과 smaps_rollup으로 Anonymous RSS를 검증한 뒤 힙 프로파일링과 cgroup memory.max 격리·롤링 재시작으로 대응해야 합니다.",
+    "docs": {
+      "label": "free(1) · available 메모리와 페이지 캐시 해석 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/free.1.html"
+    },
+    "next": [
+      "DYN-18",
+      "DYN-10"
+    ],
+    "quiz": {
+      "question": "메모리 누수가 의심되는 프로세스의 /proc/<pid>/smaps_rollup을 조회했을 때, 어떤 항목이 요청 처리 후에도 내려가지 않고 계단식으로 계속 커진다면 애플리케이션 힙·스택 누수일 가능성이 가장 높나요?",
+      "choices": [
+        "Shared_Clean 값이 커지는 것은 커널이 읽기 전용 페이지 캐시를 정상적으로 재사용하고 있다는 뜻이다",
+        "MemAvailable 값이 전체 RAM의 80% 이상으로 유지되는 것은 페이지 캐시가 넉넉하다는 뜻이다",
+        "Anonymous(익명 페이지)와 Rss 항목이 요청 처리 후에도 내려가지 않고 계단식으로 계속 증가한다"
+      ],
+      "answer": 2,
+      "why": "파일 매핑 캐시와 달리 스왑이 없거나 회수되지 않는 힙·스택 동적 할당은 Anonymous(익명 페이지)로 집계됩니다. Anonymous와 Rss가 지속적으로 우상향하면 애플리케이션 메모리 누수를 뜻합니다."
+    },
+    "sim": {
+      "prompt": "동일한 16GB RAM을 가진 Server A와 Server B의 free -h 및 vmstat 1 지표를 비교 판별하고, 문제 서버의 안전한 격리·복구 조치를 선택하세요.",
+      "broken": "[Server A (16GiB RAM)]\n$ free -h\n               total    used    free  shared  buff/cache  available\nMem:            16Gi   2.4Gi   310Mi    24Mi      13.3Gi     13.1Gi\n$ vmstat 1  ->  si=0, so=0, %wa=1%\n\n[Server B (16GiB RAM)]\n$ free -h\n               total    used    free  shared  buff/cache  available\nMem:            16Gi  14.9Gi   180Mi    48Mi       920Mi      420Mi\n$ vmstat 1  ->  si=9400, so=11200, %wa=64%\n$ pidstat -r 1 -> api-worker RSS growing +120MB/min",
+      "fields": [
+        {
+          "label": "Server A(free 310M, available 13.1G)와 Server B(available 420M, si/so 폭주)의 정확한 판별",
+          "options": [
+            "Server A와 Server B 모두 free가 500M 미만이므로 즉시 OOM 장애 상태다",
+            "Server A는 회수 가능한 페이지 캐시가 넉넉한 정상 상태이고, Server B가 실제 메모리 누수·스래싱 위험 상태다",
+            "Server B는 스왑이 활발히 돌고 있으므로 메모리 여유가 충분한 정상 상태다"
+          ],
+          "correct": "Server A는 회수 가능한 페이지 캐시가 넉넉한 정상 상태이고, Server B가 실제 메모리 누수·스래싱 위험 상태다"
+        },
+        {
+          "label": "Server B의 누수 주범 특정 및 안전한 피해 격리 조치",
+          "options": [
+            "echo 3 > /proc/sys/vm/drop_caches만 크론으로 매분 실행한다",
+            "pidstat -r과 /proc/<pid>/smaps_rollup으로 api-worker 익명 RSS 증가를 확인하고 힙 프로파일링 + cgroup memory.max 격리 후 롤링 재시작한다",
+            "스왑을 끄고(swapoff -a) 모든 커널 프로세스의 oom_score_adj를 1000으로 올린다"
+          ],
+          "correct": "pidstat -r과 /proc/<pid>/smaps_rollup으로 api-worker 익명 RSS 증가를 확인하고 힙 프로파일링 + cgroup memory.max 격리 후 롤링 재시작한다"
+        }
+      ],
+      "rules": [
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_compare"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_mitig"
+        }
+      ],
+      "outputs": {
+        "ok": "[OK · 페이지 캐시 정상 서버 보존 및 Server B 메모리 누수 격리 완료]\n- Server A: buff/cache 13.3Gi 대부분이 즉시 회수 가능한 페이지 캐시이므로 available 13.1Gi 정상 상태입니다.\n- Server B: api-worker의 Anonymous RSS 누수 및 스래싱(si=9400/so=11200)을 확정했습니다.\n- 조치 결과: 힙 스냅샷 확보 후 cgroup v2 memory.max로 api-worker 메모리 상한을 격리하고 롤링 재시작해 available 11.8Gi, si/so=0으로 복구했습니다.",
+        "bad_compare": "[FAIL · free 열과 스왑(si/so) 지표 판별 오류]\n- 관측: Server A는 free가 310Mi여도 available이 13.1Gi이고 si=0, so=0이므로 페이지 캐시가 잘 동작하는 정상 상태입니다.\n- 반대로 Server B는 available이 420Mi까지 떨어지고 si=9400, so=11200 스래싱이 발생한 위험 상태입니다.\n- 해결: Server A 정상 / Server B 실제 누수·스래싱 위험 판별을 선택하세요.",
+        "bad_mitig": "[FAIL · 누수 완화 조치 부적합 (익명 RSS 미해결 또는 OOM 연쇄 장애 유발)]\n- 원인: drop_caches는 회수 가능한 페이지 캐시만 지워 api-worker의 익명 힙 누수를 줄이지 못하며, 스래싱 상태에서 swapoff -a와 oom_score_adj=1000을 걸면 주요 데몬까지 OOM으로 동반 종료될 수 있습니다.\n- 해결: pidstat -r + smaps_rollup 검증 후 힙 프로파일링, cgroup memory.max 격리, 롤링 재시작을 선택하세요.",
+        "bad": "[FAIL · 서버 상태 비교 및 격리 조치 조합 불일치]\n- Server A·B 정확한 상태 판별과 안전한 익명 RSS 추적·cgroup 격리 조치를 함께 선택해야 합니다."
+      }
+    }
+  },
+  {
+    "view": "DYN-18",
+    "title": "실습 21: df -i, lsof +L1, iostat 디스크 공간 · inode · iowait 종합 진단",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너의 bash 셸이 열려 있습니다. (lsof와 sysstat 패키지의 iostat·pidstat을 사용합니다.)",
+    "task": "ENOSPC 장애를 가르는 3종 검사(df -h 블록 사용률, df -i inode 사용률, du -xhd 1 vs lsof +L1 삭제된 열린 파일)를 한 번에 점검하고, 이어 iostat -xz 1 3과 pidstat -d 1 3으로 블록 디바이스 지연(await)과 과다 I/O 주범 프로세스를 추적합니다.",
+    "success": "df -h와 df -i가 각각 블록과 inode 고갈을 잡는 기준을 구분하고, lsof +L1으로 NLINK=0 삭제된 열린 파일을 찾으며, iostat -xz의 await·aqu-sz·%util과 pidstat -d 결과를 연결해 해석할 수 있으면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 lsof, sysstat 설치 (최초 1회)\napt-get update && apt-get install -y lsof sysstat\n\n# 1) ENOSPC 3종 종합 체크 (블록 · inode · 디렉터리 실사용 · 삭제된 열린 파일)\ndf -h\ndf -i\ndu -xhd 1 /var 2>/dev/null | sort -h\nlsof +L1\n\n# 2) 블록 I/O 큐 포화(await, aqu-sz, %util)와 PID별 디스크 읽기/쓰기(kB_wr/s) 확인\niostat -xz 1 3\npidstat -d 1 3",
+    "answer": "디스크 공간 부족(ENOSPC)은 df -h만 보면 3분의 2를 놓칩니다. df -h가 여유로운데 새 파일이 안 써지면 df -i로 inode(IUse% 100%) 고갈을 확인해야 하고, df -h는 100%인데 du -xhd 1 합계가 턱없이 작다면 lsof +L1으로 이미 unlink되었으나 프로세스가 FD를 닫지 않고 붙잡은(NLINK=0) 파일을 찾아야 합니다. 한편 공간은 넉넉한데 %wa가 치솟을 때는 iostat -xz 1에서 await(평균 응답 ms)와 aqu-sz(대기 큐 깊이)를 확인하고 pidstat -d 1로 과다 쓰기나 fsync를 유발하는 주범 PID를 찾아냅니다.",
+    "docs": {
+      "label": "iostat(1) · 블록 디바이스 I/O 지연 및 큐 통계 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/iostat.1.html"
+    },
+    "next": [
+      "DYN-19",
+      "AUX-09"
+    ],
+    "quiz": {
+      "question": "iostat -xz 1 출력에서 %util은 25%로 낮게 보이는데 await가 180ms 이상으로 치솟고 aqu-sz가 크게 유지된다면 어떻게 해석하는 것이 가장 정확한가요?",
+      "choices": [
+        "NVMe나 다중 채널 스토리지가 병렬 요청을 처리하므로 %util이 100%가 아니더라도 높은 await와 aqu-sz는 실제 I/O 지연·큐 적체를 뜻한다",
+        "%util이 100% 미만이므로 스토리지는 완전히 유휴 상태이며 await 수치 180ms는 타이머 오차로 무시해도 된다",
+        "inode 번호가 고갈될 때마다 iostat의 await 값이 자동으로 180ms로 고정되어 경고 역할을 수행한다"
+      ],
+      "answer": 0,
+      "why": "전통 단일 HDD와 달리 현대 NVMe·RAID 장치는 내부 큐가 병렬로 동작하므로 %util(한 개 이상의 I/O가 진행 중이던 시간 비율)이 100%보다 낮아도 실제로는 높은 await와 aqu-sz로 심각한 지연 병목이 진행 중일 수 있습니다."
+    }
+  },
+  {
+    "view": "DYN-19",
+    "title": "실습 22 + 시뮬레이터 8: 먹통 프로세스(Hang) strace · wchan · /proc/<pid>/fd 단서 판별",
+    "env": "Linux·Docker",
+    "start": "Linux 호스트 또는 Ubuntu 24.04 Docker 연습 컨테이너(--cap-add=SYS_PTRACE) 셸과 함께, order-api(PID 7721) Hang 장애 시뮬레이터가 열려 있습니다.",
+    "task": "1) ps -eo pid,stat,wchan:24,comm, /proc/<pid>/fd, /proc/<pid>/limits, ss -tnp, strace 명령으로 응답 없는 프로세스의 커널 대기 함수와 FD·소켓 한도를 확인합니다. 2) 아래 시뮬레이터에서 CPU 0.2% 상태로 연결이 멈춘 order-api(PID 7721)의 strace EMFILE 오류와 980개 CLOSE-WAIT 소켓 단서를 보고 근본 원인과 올바른 해결 조합을 선택합니다.",
+    "success": "ps wchan과 /proc/$$/fd·limits 조회 흐름을 익히고, 시뮬레이터에서 CLOSE-WAIT 소켓 누수로 인한 FD 1024 고갈(EMFILE) 원인과 close() 수정 + LimitNOFILE 상향 조치를 선택해 초록색 판정(ok)을 확인하면 완료입니다.",
+    "commands": "# 0) Ubuntu 컨테이너인 경우 procps, strace, iproute2 설치 (최초 1회)\napt-get update && apt-get install -y procps strace iproute2\n\n# 1) 프로세스 상태(S/D/Z)와 커널 대기 함수(wchan) 조회\nps -eo pid,stat,wchan:24,comm | head -n 20\n\n# 2) 현재 셸의 열린 FD 수 vs Max open files(ulimit -n) 대조\nls /proc/$$/fd | wc -l\ngrep 'Max open files' /proc/$$/limits\n\n# 3) TCP 소켓 상태(CLOSE-WAIT, Recv-Q) 및 대상 PID의 시스템 콜 추적\nss -tnp\n# strace -f -p <PID>",
+    "answer": "CPU 점유율이 0%에 가까운데 새 연결이 모두 타임아웃되는 Hang 장애에서는 먼저 ps -eo pid,stat,wchan,comm으로 커널 대기 위치를 보고 strace -f -p <pid>로 멈춘 시스템 콜을 확인해야 합니다. 시뮬레이터의 order-api(PID 7721)처럼 strace에 accept4(...) = -1 EMFILE (Too many open files)가 반복되고 /proc/7721/fd 개수가 limits 상한(1024)과 일치하며 ss -tnp에 CLOSE-WAIT 소켓이 980개 쌓여 있다면, 상대방이 FIN을 보내 연결을 끊었는데 앱이 close()를 호출하지 않아 FD가 누수된 것입니다. 커널의 tcp_tw_reuse는 TIME-WAIT 재사용 옵션이므로 CLOSE-WAIT를 치우지 못하며, lsof -p 7721로 누수 지점을 찾아 close() 버그를 고치고 systemd LimitNOFILE(ulimit -n)을 적정치로 올려야 재발을 막을 수 있습니다.",
+    "docs": {
+      "label": "strace(1) · 시스템 콜 추적 및 EMFILE/wchan 진단 매뉴얼",
+      "url": "https://man7.org/linux/man-pages/man1/strace.1.html"
+    },
+    "next": [
+      "AUX-15",
+      "C3-07"
+    ],
+    "quiz": {
+      "question": "응답 없는 프로세스에 대해 ps -eo pid,stat,wchan:24,comm을 조회했을 때 STAT이 S이고 wchan이 futex_wait_queue 또는 ep_poll로 고정되어 있다면 무엇을 의미하나요?",
+      "choices": [
+        "프로세스가 이미 종료되어 좀비 슬롯만 남았으므로 부모 프로세스를 즉시 종료해 수거해야 한다",
+        "유저 공간 락 대기(futex) 또는 이벤트 대기(epoll_wait) 상태로 커널 대기 큐에 잠들어 있으므로 strace나 스레드 스택으로 원인을 좁혀야 한다",
+        "해당 프로세스가 디스크 Uninterruptible Sleep(D) 상태에 빠졌으므로 kill -9로 즉시 강제 종료할 수 있다"
+      ],
+      "answer": 1,
+      "why": "wchan은 커널 내부에서 프로세스가 대기 중인 함수 이름을 보여 줍니다. futex_wait_queue는 유저 락·조건변수 대기, ep_poll은 epoll_wait 대기를 뜻하며 S 상태이므로 strace나 gdb 스레드 스택으로 멈춘 원인을 추적할 수 있습니다."
+    },
+    "sim": {
+      "prompt": "CPU 0.2% 상태에서 신규 요청이 모두 Hang에 빠진 order-api(PID 7721)의 strace, /proc/<pid>/fd, limits, ss -tnp 로그를 보고 근본 원인과 해결 조합을 선택하세요.",
+      "broken": "[Incident: order-api (PID 7721) CPU 0.2%, all new HTTP requests hang]\n$ strace -f -p 7721\naccept4(4, 0x7ffc91a0, [16], SOCK_CLOEXEC) = -1 EMFILE (Too many open files)\naccept4(4, 0x7ffc91a0, [16], SOCK_CLOEXEC) = -1 EMFILE (Too many open files)\n\n$ ls /proc/7721/fd | wc -l\n1024\n$ grep 'Max open files' /proc/7721/limits\nMax open files            1024                 4096                 files\n\n$ ss -tnp | grep 7721 | awk '{print $1}' | sort | uniq -c\n    980 CLOSE-WAIT\n     40 ESTAB",
+      "fields": [
+        {
+          "label": "accept4 = -1 EMFILE과 980개의 CLOSE-WAIT 소켓이 가리키는 근본 원인",
+          "options": [
+            "커널 스케줄러 데드락으로 order-api 스레드가 CPU를 배정받지 못함",
+            "프로세스의 파일 디스크립터 상한(1024)이 애플리케이션이 닫지 않은 CLOSE-WAIT 소켓 누수로 100% 고갈됨",
+            "외부 방화벽이 SYN 패킷을 모두 차단해 연결 자체가 도달하지 못함"
+          ],
+          "correct": "프로세스의 파일 디스크립터 상한(1024)이 애플리케이션이 닫지 않은 CLOSE-WAIT 소켓 누수로 100% 고갈됨"
+        },
+        {
+          "label": "단기 완화 및 근본 해결 조치의 올바른 조합",
+          "options": [
+            "iptables 규칙만 초기화하고 FD 한도는 그대로 1024로 유지한다",
+            "lsof -p 7721로 누수 지점을 특정해 close() 누락 버그를 수정하고, 서비스 systemd LimitNOFILE(ulimit -n)을 적정치로 상향 조정한다",
+            "커널 net.ipv4.tcp_tw_reuse만 켜서 CLOSE-WAIT 소켓을 커널이 강제 회수하게 한다"
+          ],
+          "correct": "lsof -p 7721로 누수 지점을 특정해 close() 누락 버그를 수정하고, 서비스 systemd LimitNOFILE(ulimit -n)을 적정치로 상향 조정한다"
+        }
+      ],
+      "rules": [
+        {
+          "mismatchIndex": 0,
+          "outputKey": "bad_cause"
+        },
+        {
+          "mismatchIndex": 1,
+          "outputKey": "bad_fix"
+        }
+      ],
+      "outputs": {
+        "ok": "[OK · CLOSE-WAIT 소켓 누수 및 FD 상한(EMFILE) 고갈 해소]\n- 원인 확정: 상대가 연결을 종료한 뒤에도 앱이 close()를 호출하지 않아 980개의 CLOSE-WAIT FD가 쌓였고, LimitNOFILE=1024가 100% 고갈되어 accept4()가 EMFILE로 실패하고 있었습니다.\n- 조치 결과: lsof -p 7721로 누수 HTTP 클라이언트의 close() 누락 경로를 수정하고 systemd LimitNOFILE=65536 상향 후 재기동하여 accept4() 및 신규 연결이 정상화되었습니다.",
+        "bad_cause": "[FAIL · Hang 원인 오진 (스케줄러·방화벽 문제가 아님)]\n- 관측: strace가 accept4() = -1 EMFILE을 반복 출력하고 있으므로 프로세스는 깨어나 accept4를 호출 중이며 방화벽도 이미 연결을 통과시켰습니다.\n- 핵심 단서: 열린 FD 개수(1024)가 limits 상한(1024)과 정확히 일치하고 그중 980개가 CLOSE-WAIT 소켓입니다.\n- 해결: 근본 원인을 'CLOSE-WAIT 소켓 누수로 FD 상한(1024)이 100% 고갈됨'으로 선택하세요.",
+        "bad_fix": "[FAIL · 잘못된 완화 조치 (EMFILE 재발 또는 CLOSE-WAIT 미해결)]\n- 원인: net.ipv4.tcp_tw_reuse는 TIME-WAIT 상태 소켓만 재사용하며, 앱이 아직 FD를 잡고 있는 CLOSE-WAIT 소켓은 커널이 강제 회수할 수 없습니다. 또한 LimitNOFILE을 1024로 두면 트래픽 증가 시 다시 EMFILE에 부딪힙니다.\n- 해결: lsof -p 7721로 close() 누락 버그를 고치고 systemd LimitNOFILE(ulimit -n)을 적정치로 상향하세요.",
+        "bad": "[FAIL · Hang 원인 및 해결 조치 조합 불일치]\n- CLOSE-WAIT FD 고갈 원인과 close() 누수 수정 + LimitNOFILE 상향 조치를 함께 선택해야 합니다."
+      }
+    }
+  },
+  {
+    "view": "AUX-15",
+    "title": "실습 23: perf · Flame Graph · eBPF 관측 계층 비교 및 56페이지 종합 마무리",
+    "env": "커널·VM",
+    "start": "Linux 호스트 또는 root/BPF 권한과 커널 debugfs/tracefs가 허용된 Linux VM 터미널이 열려 있습니다.",
+    "task": "1) 무부하 정적 카운터(procfs /proc/stat) 2) 매 호출을 중단시키는 ptrace 기반 strace -c 3) PMU 주기 샘플링 perf stat/perf record(-F 99 -g) 4) 커널 Verifier와 BPF 맵 집계 기반 bpftrace 4개 관측 계층을 차례로 실행·비교하며 56페이지 OS Atlas 전체 학습을 마무리합니다.",
+    "success": "procfs 정적 읽기, strace -c의 시스템 콜 집계, perf stat/record의 PMU 샘플링, bpftrace의 tracepoint 커널 내 집계 방식 차이를 실행 결과로 비교하고 56페이지 핵심 개념을 연결할 수 있으면 완료입니다.",
+    "commands": "# 1) 1계층(무부하 정적 카운터): procfs에서 CPU 누적 틱과 부팅 이후 인터럽트 수 읽기\nhead -n 5 /proc/stat\n\n# 2) 2계층(ptrace 전수 추적, 운영 주의): 시스템 콜 종류별 호출 횟수와 커널 시간 집계\nstrace -c ls /etc >/dev/null\n\n# 3) 3계층(하드웨어 PMU 샘플링 -> Flame Graph 원천 데이터 생성)\nperf stat ls /etc >/dev/null\nperf record -F 99 -g -- sleep 3 && perf report --stdio | head -n 25\n\n# 4) 4계층(eBPF Verifier + JIT + 커널 내 BPF 맵 저부하 집계)\nbpftrace -e 'tracepoint:syscalls:sys_enter_openat { @[comm] = count(); }' -c 'ls /etc'",
+    "answer": "OS Atlas의 56개 도식과 23개 실습을 관통하는 핵심은 '사용자 공간과 커널 공간의 경계에서 무슨 일이 벌어지는지 직접 계측해 검증하는 힘'입니다. 평상시에는 /proc과 /sys 같은 1계층 정적 카운터로 0에 가까운 부하로 상태를 보고, 재현 환경의 단일 명령 오류는 2계층 strace로 정확히 잡습니다. 반면 바쁜 운영 서버의 CPU 핫스팟은 매 호출을 멈추는 strace 대신 3계층 perf -F 99 -g 샘플링과 Flame Graph로 찾고, 특정 커널 이벤트 빈도나 지연 분포는 Verifier 검증 후 커널 내부 BPF 맵에 직접 집계하는 4계층 eBPF(bpftrace)로 안전하고 빠르게 관측합니다.",
+    "docs": {
+      "label": "Linux 커널 eBPF 공식 문서 (Verifier · Maps · Tracing)",
+      "url": "https://docs.kernel.org/bpf/index.html"
+    },
+    "next": [
+      "AUX-14",
+      "C1-01"
+    ],
+    "quiz": {
+      "question": "바쁜 운영 서버에서 특정 시스템 콜 빈도를 측정할 때 strace -c 대신 eBPF(bpftrace)를 사용하는 가장 핵심적인 기술적 이점은 무엇인가요?",
+      "choices": [
+        "eBPF는 사용자 프로세스에 매 시스템 콜마다 SIGSTOP을 걸어 ptrace로 덤프하므로 출력이 더 길고 자세하기 때문이다",
+        "eBPF는 커널 Verifier 검사를 건너뛰고 Ring 3 사용자 모드에서 직접 하드웨어 인터럽트 벡터를 수정하기 때문이다",
+        "eBPF 프로그램은 Verifier 안전성 검증과 JIT 컴파일 후 커널 내부 BPF 맵에 카운트를 직접 집계하므로, ptrace 왕복 중단 없이 초저부하로 관측할 수 있기 때문이다"
+      ],
+      "answer": 2,
+      "why": "strace는 매 시스템 콜 진입·복귀마다 프로세스를 멈춰 ptrace 문맥 전환 부하를 줍니다. 반면 eBPF는 Verifier로 안전성을 증명한 바이트코드를 커널 내 JIT 실행해 BPF 맵에만 카운트를 누적하므로 운영 서버에서도 오버헤드가 극히 작습니다."
     }
   }
 ]
