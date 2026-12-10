@@ -9,6 +9,10 @@
     {
       "id": "p2",
       "title": "2. 프로세스 · 스레드 · CPU 스케줄링"
+    },
+    {
+      "id": "p3",
+      "title": "3. 병행성 · 동기화 · 교착 상태"
     }
   ],
   "order": [
@@ -27,7 +31,14 @@
     "AUX-02",
     "C3-02",
     "DYN-05",
-    "AUX-03"
+    "AUX-03",
+    "C2-03",
+    "DYN-06",
+    "C3-03",
+    "DYN-07",
+    "AUX-04",
+    "AUX-05",
+    "AUX-06"
   ],
   "nav": {
     "kernel": "C2-01",
@@ -55,7 +66,38 @@
     "sched_entity": "C3-02",
     "reg_context": "DYN-04",
     "state_new": "DYN-03",
-    "ready_queue": "C3-02"
+    "ready_queue": "C3-02",
+    "sync_ipc": "C2-03",
+    "shared_state": "C2-03",
+    "critical_section": "C2-03",
+    "race_condition": "DYN-06",
+    "atomic_op": "C3-03",
+    "cas_instr": "C3-03",
+    "lock_bus_cache": "C3-03",
+    "spinlock": "C3-03",
+    "mutex_lock": "C3-03",
+    "futex": "DYN-07",
+    "futex_waitq": "DYN-07",
+    "cond_var": "AUX-04",
+    "semaphore": "AUX-04",
+    "rwlock": "AUX-04",
+    "bounded_buf": "AUX-04",
+    "producer_thread": "AUX-04",
+    "consumer_thread": "AUX-04",
+    "deadlock_cycle": "AUX-05",
+    "dl_mutual_excl": "AUX-05",
+    "dl_hold_wait": "AUX-05",
+    "dl_no_preempt": "AUX-05",
+    "dl_circular_wait": "AUX-05",
+    "lock_ordering": "AUX-05",
+    "banker_avoid": "AUX-05",
+    "dl_detect": "AUX-05",
+    "core0_l1": "AUX-06",
+    "core1_l1": "AUX-06",
+    "mesi_proto": "AUX-06",
+    "false_sharing": "AUX-06",
+    "store_buffer": "AUX-06",
+    "mem_barrier": "AUX-06"
   },
   "parentMap": {
     "LAY-02": "C1-01",
@@ -71,7 +113,14 @@
     "AUX-02": "C2-02",
     "C3-02": "C2-02",
     "DYN-05": "C2-02",
-    "AUX-03": "C2-02"
+    "AUX-03": "C2-02",
+    "C2-03": "C2-01",
+    "DYN-06": "C2-03",
+    "C3-03": "C2-03",
+    "DYN-07": "C3-03",
+    "AUX-04": "C2-03",
+    "AUX-05": "C2-03",
+    "AUX-06": "C2-03"
   },
   "layerSets": {
     "LAY": [
