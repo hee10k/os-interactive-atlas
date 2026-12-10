@@ -216,6 +216,102 @@ def suite_1_full_traversal(browser, url):
     }
 
 
+def click_nav_view(page, vid):
+    """Expand the containing sidebar part accordion if collapsed and click a view button."""
+    btn = page.locator(f"#nav .navitem[data-go='{vid}']")
+    if not btn.is_visible():
+        page.locator("#nav details", has=page.locator(f".navitem[data-go='{vid}']")).locator("summary").first.click()
+    btn.click()
+    page.wait_for_function("(id) => window.OSAtlas.view?.id === id", arg=vid)
+
+
+def drill_from_node(page, node_key, target_vid):
+    """Select an SVG node via keyboard and drill into its target view."""
+    page.locator(f"#world [data-node='{node_key}']").focus()
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => window.OSAtlas.selected") == {"type": "node", "key": node_key}
+    page.locator(f"#detail-content button[data-drill='{target_vid}']").click()
+    page.wait_for_function("(id) => window.OSAtlas.view?.id === id", arg=target_vid)
+    assert not page.locator("#parent").is_disabled(), f"#parent must be enabled on drilled view {target_vid}"
+
+
+def verify_live_simulators(page, labs):
+    """Exercise every lab simulator from content/labs.json across mismatch and ok states."""
+    sim_labs = [lab for lab in labs if isinstance(lab.get("sim"), dict)]
+    assert len(sim_labs) >= 3, f"Expected at least 3 simulator labs, got {[l.get('view') for l in sim_labs]}"
+    tested_sims = []
+
+    for lab in sim_labs:
+        vid = lab["view"]
+        sim = lab["sim"]
+        fields = sim.get("fields", [])
+        assert fields, f"Simulator {vid} must define at least one field"
+
+        click_nav_view(page, vid)
+
+        lab_panel = page.locator("details.os-lab")
+        if lab_panel.get_attribute("open") is None:
+            lab_panel.locator("> summary").click()
+        assert lab_panel.get_attribute("open") is not None, f"Failed to open lab panel on {vid}"
+
+        sim_box = lab_panel.locator(f".os-sim[data-sim-lab='{vid}']")
+        assert sim_box.is_visible(), f"Simulator container not visible on {vid}"
+
+        out_el = sim_box.locator(".os-sim-out")
+        assert not out_el.is_visible(), f"Simulator {vid} output must start hidden"
+
+        default_vals = []
+        for idx, _field in enumerate(fields):
+            select_el = sim_box.locator(f"select[data-sim-field='{idx}']")
+            assert select_el.is_visible(), f"Simulator {vid} missing select field {idx}"
+            default_vals.append(select_el.input_value())
+
+        assert any(val != f["correct"] for val, f in zip(default_vals, fields)), (
+            f"Simulator {vid} default dropdown values must not start in the passing state: {default_vals}"
+        )
+        first_mismatch_key = next(
+            (
+                r["outputKey"]
+                for r in sim.get("rules", [])
+                if default_vals[int(r["mismatchIndex"])] != fields[int(r["mismatchIndex"])]["correct"]
+            ),
+            "bad",
+        )
+        expected_bad = (sim["outputs"].get(first_mismatch_key) or sim["outputs"].get("bad", "")).strip()
+        assert expected_bad, f"Simulator {vid} missing diagnostic output for key {first_mismatch_key}"
+
+        run_btn = sim_box.locator(f"button[data-run-sim='{vid}']")
+        run_btn.click()
+
+        assert out_el.is_visible(), f"Simulator {vid} output stayed hidden after bad run"
+        bad_classes = (out_el.get_attribute("class") or "").split()
+        assert "bad" in bad_classes and "ok" not in bad_classes, (
+            f"Simulator {vid} expected .bad class on default values, got {bad_classes}"
+        )
+        actual_bad = (out_el.locator("code").text_content() or "").strip()
+        assert actual_bad and actual_bad == expected_bad, (
+            f"Simulator {vid} diagnostic output mismatch: got {actual_bad!r}, expected {expected_bad!r}"
+        )
+
+        for idx, field in enumerate(fields):
+            sim_box.locator(f"select[data-sim-field='{idx}']").select_option(field["correct"])
+        run_btn.click()
+
+        assert out_el.is_visible(), f"Simulator {vid} output stayed hidden after ok run"
+        ok_classes = (out_el.get_attribute("class") or "").split()
+        assert "ok" in ok_classes and "bad" not in ok_classes, (
+            f"Simulator {vid} expected .ok class on correct values, got {ok_classes}"
+        )
+        expected_ok = (sim["outputs"].get("ok") or "").strip()
+        actual_ok = (out_el.locator("code").text_content() or "").strip()
+        assert expected_ok and actual_ok == expected_ok, (
+            f"Simulator {vid} ok output mismatch: got {actual_ok!r}, expected {expected_ok!r}"
+        )
+        tested_sims.append(vid)
+
+    return tested_sims
+
+
 def suite_2_drilldown_labs_sim_search_modals(browser, url):
     """Suite 2: Drilldown, sequential pager, labs + reload persistence, evaluateSim, search, modals, and filters."""
     root = Path(__file__).resolve().parents[1]
@@ -236,26 +332,42 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
     page.goto(url)
     wait_for_atlas(page)
 
-    # 1. C1-01 -> C2-01 drilldown + #parent restores C1-01 & kernel selection
+    # 1. Multi-level drilldown + #parent restoration across M1/M2 Part 2 & Part 3 trees:
+    # C1-01 -> kernel -> C2-01 -> proc_sched -> C2-02 -> pcb -> C3-01
+    # -> #parent -> C2-02 -> #parent -> C2-01
+    # -> sync_ipc -> C2-03 -> mutex_lock -> C3-03 -> futex -> DYN-07 -> #parent -> C3-03
     page.locator("#nav .navitem[data-go='C1-01']").click()
-    page.locator("#world [data-node='kernel']").focus()
-    page.keyboard.press("Enter")
-    assert page.evaluate("() => window.OSAtlas.selected") == {"type": "node", "key": "kernel"}
-
-    page.locator("#detail-content button[data-drill='C2-01']").click()
-    assert page.evaluate("() => window.OSAtlas.view.id") == "C2-01"
-    assert not page.locator("#parent").is_disabled(), "#parent must be enabled on drilled view C2-01"
+    drill_from_node(page, "kernel", "C2-01")
     crumb_text = page.locator("#crumb").inner_text()
     assert "컴퓨터 시스템" in crumb_text and "커널" in crumb_text, f"Unexpected breadcrumb: {crumb_text!r}"
 
+    drill_from_node(page, "proc_sched", "C2-02")
+    drill_from_node(page, "pcb", "C3-01")
+
     page.locator("#parent").click()
     restored = page.evaluate("() => ({ id: window.OSAtlas.view.id, selected: window.OSAtlas.selected })")
-    assert restored == {"id": "C1-01", "selected": {"type": "node", "key": "kernel"}}, (
-        f"#parent did not restore C1-01 + kernel selection: {restored}"
+    assert restored == {"id": "C2-02", "selected": {"type": "node", "key": "pcb"}}, (
+        f"#parent did not restore C2-02 + pcb selection: {restored}"
+    )
+
+    page.locator("#parent").click()
+    restored = page.evaluate("() => ({ id: window.OSAtlas.view.id, selected: window.OSAtlas.selected })")
+    assert restored == {"id": "C2-01", "selected": {"type": "node", "key": "proc_sched"}}, (
+        f"#parent did not restore C2-01 + proc_sched selection: {restored}"
+    )
+
+    drill_from_node(page, "sync_ipc", "C2-03")
+    drill_from_node(page, "mutex_lock", "C3-03")
+    drill_from_node(page, "futex", "DYN-07")
+
+    page.locator("#parent").click()
+    restored = page.evaluate("() => ({ id: window.OSAtlas.view.id, selected: window.OSAtlas.selected })")
+    assert restored == {"id": "C3-03", "selected": {"type": "node", "key": "futex"}}, (
+        f"#parent did not restore C3-03 + futex selection: {restored}"
     )
 
     # 2. Sequential pager and '[' / ']' keyboard navigation
-    page.locator("#nav .navitem[data-go='LAY-01']").click()
+    click_nav_view(page, "LAY-01")
     page.locator("#title").click()
     page.keyboard.press("]")
     assert page.evaluate("() => window.OSAtlas.view.id") == "C1-01"
@@ -335,6 +447,9 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
     assert sim_results["defaultBadBranch"] == {"ok": False, "key": "bad", "output": "DEFAULT_BAD"}
     assert sim_results["nullSim"] == {"ok": False, "key": "bad", "output": ""}
 
+    # 4b. Live browser simulator UI E2E across all simulator entries in content/labs.json
+    tested_sims = verify_live_simulators(page, labs)
+
     # 5. Search modal (#search-open), Korean alias lookup, #search-count
     page.locator("#search-open").click()
     assert page.locator("#modal").get_attribute("open") is not None
@@ -362,7 +477,7 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
     page.locator("#modal-close").click()
 
     # 7. prepGuide roadmap/cheatsheet modal
-    page.locator("#nav .navitem[data-go='LAY-01']").click()
+    click_nav_view(page, "LAY-01")
     page.locator("#detail-content button.diag-inline-btn[data-prep-guide]").click()
     assert page.locator("#modal").get_attribute("open") is not None
     assert "로드맵" in page.locator("#modal-title").inner_text()
@@ -426,6 +541,7 @@ def suite_2_drilldown_labs_sim_search_modals(browser, url):
 
     assert_no_page_errors(errors, "Suite 2 (interactions, labs, sim, search, modals, filters)")
     context.close()
+    return {"simulators": tested_sims, "filters": expected_counts}
 
 
 def suite_3_browser_history_ssot(browser, url):
@@ -614,10 +730,16 @@ def suite_4_accessibility(browser, url):
     assert a11y_attrs["sidebarLabel"] != a11y_attrs["detailsLabel"], "Sidebar and details aria-labels must differ"
     assert a11y_attrs["crumbLabel"] and a11y_attrs["navLabel"]
 
-    for vid in ("LAY-01", "C1-01", "DYN-01"):
+    all_views = page.evaluate("() => window.OSAtlas.order")
+    for vid in all_views:
         page.evaluate("(id) => window.OSAtlas.go(id)", vid)
         unlabeled = get_unlabeled_visible_buttons(page)
         assert not unlabeled, f"Found unlabeled visible buttons on {vid}: {unlabeled}"
+
+    page.evaluate("() => window.OSAtlas.go('AUX-05')")
+    page.locator("details.os-lab > summary").click()
+    unlabeled_sim = get_unlabeled_visible_buttons(page)
+    assert not unlabeled_sim, f"Found unlabeled visible buttons in AUX-05 open simulator lab: {unlabeled_sim}"
 
     # Opening #diag-open renders accessible table wrapper + col scopes, and #modal-close restores focus to #diag-open
     page.locator("#diag-open").focus()
@@ -726,12 +848,15 @@ def suite_5_responsive_4_viewports(browser, url):
             reopened_box = page.locator("#details").bounding_box()
             assert reopened_box and 100 < reopened_box["height"] < 500
 
-        # Also check DYN-01 (sequence player & state-strip visible) has zero overflow
-        page.evaluate("() => window.OSAtlas.go('DYN-01')")
-        dyn_metrics = measure_layout(page)
-        assert not dyn_metrics["docOverflow"], f"Viewport {vw}x{vh} has docOverflow on DYN-01: {dyn_metrics}"
-        assert not dyn_metrics["hdrOverflow"], f"Viewport {vw}x{vh} has hdrOverflow on DYN-01: {dyn_metrics}"
-        assert not dyn_metrics["smallButtons"], f"Viewport {vw}x{vh} DYN-01 small buttons: {dyn_metrics['smallButtons']}"
+        # Also check M1/M2 sequence & simulator views for zero overflow across all 4 viewports
+        for extra_vid in ("DYN-01", "DYN-07", "AUX-05"):
+            page.evaluate("(id) => window.OSAtlas.go(id)", extra_vid)
+            extra_metrics = measure_layout(page)
+            assert not extra_metrics["docOverflow"], f"Viewport {vw}x{vh} has docOverflow on {extra_vid}: {extra_metrics}"
+            assert not extra_metrics["hdrOverflow"], f"Viewport {vw}x{vh} has hdrOverflow on {extra_vid}: {extra_metrics}"
+            assert not extra_metrics["smallButtons"], (
+                f"Viewport {vw}x{vh} {extra_vid} small buttons: {extra_metrics['smallButtons']}"
+            )
 
         assert_no_page_errors(errors, f"Suite 5 ({vw}x{vh})")
         context.close()
@@ -748,7 +873,7 @@ def main():
         browser = p.chromium.launch(headless=True)
         try:
             coverage = suite_1_full_traversal(browser, url)
-            suite_2_drilldown_labs_sim_search_modals(browser, url)
+            suite2_info = suite_2_drilldown_labs_sim_search_modals(browser, url)
             suite_3_browser_history_ssot(browser, url)
             suite_4_accessibility(browser, url)
             suite_5_responsive_4_viewports(browser, url)
@@ -758,6 +883,8 @@ def main():
     summary = {
         "status": "PASS",
         "coverage": coverage,
+        "simulators": suite2_info["simulators"],
+        "filters": suite2_info["filters"],
         "suites": [
             "suite_1_full_traversal",
             "suite_2_drilldown_labs_sim_search_modals",
