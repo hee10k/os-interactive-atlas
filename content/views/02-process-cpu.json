@@ -1304,7 +1304,7 @@
       {
         "from": 3,
         "to": 4,
-        "label": "sysretq -> handler(sig)",
+        "label": "iretq -> handler(sig)",
         "labelKo": "시그널 핸들러 실행",
         "kind": "핸들러 분기",
         "kindCode": "A",

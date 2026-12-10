@@ -857,6 +857,19 @@ def suite_5_responsive_4_viewports(browser, url):
             assert not extra_metrics["smallButtons"], (
                 f"Viewport {vw}x{vh} {extra_vid} small buttons: {extra_metrics['smallButtons']}"
             )
+            if vw <= 720 and extra_vid == "DYN-07":
+                crumb_overlap = page.evaluate("""() => {
+                  const items = [...document.querySelectorAll('#crumb button, #crumb strong')]
+                    .map(el => ({ text: el.textContent.trim(), r: el.getBoundingClientRect() }))
+                    .filter(x => x.r.width > 0 && x.r.height > 0);
+                  for (let i = 0; i + 1 < items.length; i++) {
+                    if (items[i].r.right > items[i + 1].r.left + 1) {
+                      return { a: items[i].text, aRight: items[i].r.right, b: items[i + 1].text, bLeft: items[i + 1].r.left };
+                    }
+                  }
+                  return null;
+                }""")
+                assert crumb_overlap is None, f"Viewport {vw}x{vh} #crumb overlap on DYN-07: {crumb_overlap}"
 
         assert_no_page_errors(errors, f"Suite 5 ({vw}x{vh})")
         context.close()

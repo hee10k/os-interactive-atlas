@@ -398,6 +398,11 @@ main {
   padding: 3px 6px;
   color: var(--accent);
   min-inline-size: 24px;
+  flex-shrink: 0;
+}
+
+#crumb strong {
+  flex-shrink: 0;
 }
 
 .view-head {
